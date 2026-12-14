@@ -151,7 +151,9 @@ const NAME={warm:"Warm-up walk",run:"RUN",walk:"WALK",cool:"Cool-down walk"};
 let log=[],col=null,custom={run:30,walk:120,min:30},sound="mix",muted=false,sel=null;
 try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound||sound;if(c.plan&&c.plan.weeks)setPlan(c.plan)}catch(e){}
 const cache=()=>{try{localStorage.setItem("coach",JSON.stringify({log,custom,sound,plan}))}catch(e){}};
-const done=id=>log.some(e=>e.sid===id&&e.full&&!e.repeat);
+// match by week and session, so a run stays ticked when the goal changes
+const slot=id=>String(id).replace(/^p\d+-/,"");
+const done=id=>log.some(e=>slot(e.sid)===slot(id)&&e.full&&!e.repeat);
 const nextS=()=>{let last=-1;S.forEach((s,i)=>{if(done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true");segs(p).forEach(x=>{const i=el("i");i.style.flex=x.d;i.style.background=`var(--${x.t=="run"?"run":x.t=="walk"?"walk":"ease"})`;d.append(i)});return d}
