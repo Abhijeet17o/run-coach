@@ -26,6 +26,7 @@ input,select{background:var(--card);border:1px solid var(--line);border-radius:8
 label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sess{white-space:normal;width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
+summary{cursor:pointer;list-style:none;position:relative;padding-right:28px}summary::-webkit-details-marker{display:none}summary::after{content:"▾";position:absolute;right:2px;top:8px;font-size:20px}details[open] summary::after{content:"▴"}
 </style>
 </head>
 <body>
@@ -111,28 +112,35 @@ let plan={id:"",km:10,date:"",weeks:DEF,updated:0},weeks=DEF,S=[];
 function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2;S.push({id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long session":"Session "+k,run:w.run,walk:w.walk,reps:[w.a,w.b,w.l][j],race})}))}
 setPlan(plan);
 const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
-const weeksTo=date=>Math.floor(Math.round((new Date(date+"T12:00")-today())/864e5)/7)+1;
+const weeksTo=(date,from)=>Math.floor(Math.round((new Date(date+"T12:00")-(from?new Date(from+"T12:00"):today()))/864e5)/7)+1;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const startDate=()=>plan.start||iso(log.length?new Date(Math.min(...log.map(e=>e.ts))):today());
+let goalOpen=false;
 const niceDate=d=>new Date(d+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-function draftPlan(km,date){
- const started=S.some(x=>done(x.id)),n=started?nextS():null;
- const s0=n?Math.max(0,LADDER.findIndex(l=>l[0]>=n.run)):0,L0=n?Math.max(30,weeks[Math.max(0,n.wk-(n.wk>1?2:1))].long):30;
- const need=Math.max(4,weeksFor(km)-s0),N=date?Math.min(52,Math.max(1,weeksTo(date))):need;
- const ws=makeWeeks(N,km,s0,L0),peak=Math.max(...ws.map(w=>w.long)),tight=N<need||peak<peakFor(km)*.9;
- return {plan:{id:"p"+Date.now()+"-",km,date,weeks:ws,updated:Date.now()},N,need,peak,tight}}
+// weeks you have already run stay as they were; the rest are rebuilt towards the new goal
+function draftPlan(km,date,start){
+ const keep=Math.max(0,...S.filter(x=>done(x.id)).map(x=>x.wk)),kept=weeks.slice(0,keep).map(w=>({...w,race:false}));
+ const s0=keep?Math.max(0,LADDER.findIndex(l=>l[0]>=kept[keep-1].run)):0,L0=keep?Math.max(30,...kept.map(w=>w.long)):30;
+ const need=Math.max(4,weeksFor(km)),total=date?Math.min(52,Math.max(1,weeksTo(date,start))):Math.max(need,keep+4);
+ const rest=makeWeeks(Math.max(1,total-keep),km,s0,L0),ws=kept.concat(rest),peak=Math.max(...ws.map(w=>w.long)),tight=ws.length<need||peak<peakFor(km)*.9;
+ return {plan:{id:plan.id,km,date,start,weeks:ws,updated:Date.now()},N:ws.length,keep,need,peak,tight}}
 function goalCard(){
- const c=el("div","card");c.append(el("h3","","Your goal"));
+ const c=el("details","card goal");c.open=goalOpen;c.ontoggle=()=>goalOpen=c.open;
+ const head=el("summary");head.append(el("h3","","Your goal"),el("div","mute",`${plan.km} km · ${plan.date?"race "+niceDate(plan.date):"no race date"} · started ${niceDate(startDate())}`));c.append(head);
  const field=(id,label,type,value)=>{const l=el("label","",label),i=el("input");i.id=id;i.type=type;i.value=value;l.append(i);c.append(l);return i};
  const km=field("g-km","Race distance (km)","number",plan.km);km.min=3;km.max=42.2;km.step=.1;
+ const start=field("g-start","Start date","date",startDate());
  const date=field("g-date","Race date (leave empty if not fixed)","date",plan.date);
- const info=el("p","mute"),b=el("button","go","Make this my plan");let d=null;
+ const info=el("p","mute"),b=el("button","go","Update my goal");let d=null;
  const preview=()=>{d=null;b.disabled=true;const k=+km.value;
   if(!(k>=3&&k<=42.2)){info.textContent="Enter a distance from 3 to 42.2 km.";return}
-  if(date.value&&weeksTo(date.value)<1){info.textContent="That date has passed. Pick a later one.";return}
-  d=draftPlan(k,date.value);b.disabled=false;
-  info.textContent=`${d.N} week${d.N==1?"":"s"}, 3 runs a week. Longest run/walk: about ${d.peak} min.`+(d.tight?` This is tight: allow about ${d.need} weeks for ${k} km from where you are. Move the date or pick a shorter distance.`:"")+(k>21.1?" Check with your physio or a doctor before training this far.":"")};
- km.oninput=preview;date.oninput=preview;
- b.onclick=()=>{if(!d)return;setPlan(d.plan);sel=null;cache();savePlan();show("today")};
- c.append(info,b,el("p","mute","Changing the goal starts a new plan from your current level. Your log is kept."));preview();return c}
+  if(!start.value){info.textContent="Pick a start date.";return}
+  if(date.value&&(weeksTo(date.value)<1||date.value<=start.value)){info.textContent="Pick a race date after today and after the start date.";return}
+  d=draftPlan(k,date.value,start.value);b.disabled=false;
+  info.textContent=`${d.N} week${d.N==1?"":"s"}, 3 runs a week. Longest run/walk: about ${d.peak} min.`+(d.tight?` This is tight: allow about ${d.need} weeks from your start date for ${k} km. Move the date or pick a shorter distance.`:"")+(k>21.1?" Check with your physio or a doctor before training this far.":"")};
+ km.oninput=preview;date.oninput=preview;start.oninput=preview;
+ b.onclick=()=>{if(!d)return;setPlan(d.plan);goalOpen=false;sel=null;cache();savePlan();show("today")};
+ c.append(info,b,el("p","mute","Weeks count from your start date. Weeks you have already run stay the same, and your log is kept."));preview();return c}
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 const short=s=>s<60?s+" s":s%60?mmss(s)+" min":s/60+" min";
 const total=p=>600+(p.run+p.walk)*p.reps;
@@ -174,7 +182,7 @@ function render(){$("h1").textContent=`Road to ${plan.km} km`;
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
  $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}. `+(left<planLeft?`${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"Go in order, on any day.")):`${weeks.length} weeks, 3 runs a week. Go in order, on any day.`;renderToday();renderPlan();renderLog()}
 function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
-["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{if(k!="today")sel=null;show(k)});
+["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;if(k!="today")sel=null;show(k)});
 
 // sound
 let ctx=null;
