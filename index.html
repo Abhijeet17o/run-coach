@@ -2,79 +2,110 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Run walk coach</title>
 <link rel="icon" id="fav" type="image/svg+xml" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<meta name="theme-color" content="#c63d17">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Run coach">
+<meta name="theme-color" id="tc" content="#f3f5f4">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3f5f4;--card:#fff;--ink:#14201d;--mute:#5c6b67;--line:#d8dfdc;--run:#c63d17;--walk:#0f6b73;--ease:#4d5a78;--d:'Barlow Condensed','Arial Narrow',sans-serif;--b:Barlow,system-ui,sans-serif}
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14201d;--mute:#5c6b67;--line:#d8dfdc;--run:#c63d17;--walk:#0f6b73;--ease:#4d5a78;--d:'Barlow Condensed','Arial Narrow',sans-serif;--b:Barlow,system-ui,sans-serif;--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1614;--card:#19221f;--ink:#e9efec;--mute:#9aaaa5;--line:#2c3835}}
 :root[data-theme="dark"]{color-scheme:dark;--bg:#0f1614;--card:#19221f;--ink:#e9efec;--mute:#9aaaa5;--line:#2c3835}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--b)}
-main{max-width:520px;margin:0 auto;padding:16px}
-h1,h2,h3{font-family:var(--d);margin:0;line-height:1.1}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overscroll-behavior:none}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--b)}
+[hidden]{display:none!important}
+main{max-width:520px;margin:0 auto;padding:0 16px calc(96px + var(--sb))}
+h1,h2,h3{font-family:var(--d);margin:0;line-height:1.1}h1{font-size:30px}h2{font-size:30px}h3{font-size:21px}
 .mute{color:var(--mute);font-size:14px}
-button,input,select{font:inherit;color:inherit}
-button{white-space:nowrap;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
-.go{background:var(--run);border-color:var(--run);color:#fff;font:700 24px var(--d);width:100%;min-height:58px}
-nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1}nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+button,input{font:inherit;color:inherit}
+button{touch-action:manipulation;user-select:none;-webkit-user-select:none;min-height:48px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:transform .08s}
+button:active:not(:disabled){transform:scale(.97)}button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
+.go{background:var(--run);border-color:var(--run);color:#fff;font:700 26px var(--d);width:100%;min-height:64px;border-radius:18px}
+.wide{width:100%;margin-top:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(14px + var(--st)) 0 12px}
+#snd{width:48px;height:48px;padding:0;border-radius:50%;flex:none}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--sb))}
+#tabs button{flex:1;max-width:130px;flex-direction:column;gap:2px;border:0;background:none;padding:4px 0;font-size:12px;font-weight:600;color:var(--mute);min-height:54px;position:relative}
+#tabs button[aria-selected=true]{color:var(--ink)}
+#tabs .ic{padding:3px 16px;border-radius:14px}#tabs button[aria-selected=true] .ic{background:color-mix(in srgb,var(--run) 20%,transparent)}
+#tabs button.warn::after{content:"";position:absolute;top:6px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:var(--run)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.strip{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:12px 0}.strip i{display:block}
-input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
-label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 14px}.meter i{display:block;height:100%;background:var(--walk)}
+.chips{display:flex;gap:8px;margin-bottom:12px}.chips button{flex:1;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 0;text-align:center}
+.stats div{background:var(--bg);border-radius:12px;padding:8px 2px}.stats b{display:block;font:700 22px/1.2 var(--d);white-space:nowrap}.stats span{font-size:12px;color:var(--mute)}
+.stats.three{grid-template-columns:repeat(3,1fr);margin:0 0 12px}.stats.three div{background:var(--card);border:1px solid var(--line)}
+.strip{display:flex;height:26px;border-radius:7px;overflow:hidden;margin:14px 0 10px}.strip i{display:block}
+.startbar{position:sticky;bottom:calc(80px + var(--sb));z-index:4;margin-bottom:14px}
+input{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;width:100%;min-width:0;min-height:48px;font-size:16px}
+label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.sess{white-space:normal;width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
-summary{cursor:pointer;list-style:none;position:relative;padding-right:28px}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:12px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary::after{top:17px;transform:rotate(-135deg)}
+summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-height:36px}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:8px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{top:13px;transform:rotate(-135deg)}
+.sess{width:100%;justify-content:space-between;text-align:left;margin-top:8px;gap:8px}.sess.done{opacity:.65}
 .ok{display:flex;gap:10px;align-items:center;border-color:var(--walk);border-width:2px}.ran{font-size:14px;font-weight:600;color:var(--walk)}
-.ic{display:inline-flex;vertical-align:-4px}.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.del{flex:none;min-width:48px;padding:0 12px}
+.ic{display:inline-flex}.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic.gap{margin-right:8px}
+#tabs .ic.gap,#ctl .ic.gap{margin:0}
 </style>
 </head>
 <body>
 <main>
-<h1 id="h1">Road to 10K</h1>
-<div class="mute" id="sub"></div>
-<div class="row" style="margin-top:10px"><span class="mute" id="who">Not signed in. Runs stay on this device.</span><button id="auth" disabled>Sign in</button></div>
-<nav role="tablist"><button id="t-today">Next run</button><button id="t-plan">Plan</button><button id="t-log">Log</button></nav>
+<header><div><h1 id="h1">Road to 10K</h1><div class="mute" id="sub"></div></div><button id="snd"></button></header>
 <section id="today"></section>
 <section id="plan" hidden></section>
 <section id="log" hidden></section>
+<section id="set" hidden>
+<div class="card"><h3>Account</h3><p class="mute" id="who">Not signed in. Runs stay on this device.</p><button id="auth" class="wide" disabled>Sign in</button></div>
+<div class="card"><h3>Sound</h3><p class="mute">Beeps play with or without music. Keep the screen on during a session.</p><div class="row"><button id="snd2" style="flex:1"></button><button id="test" style="flex:1">Test the beeps</button></div></div>
+<div class="card" id="install"><h3>Use it like an app</h3><p class="mute" id="how"></p><button id="add" class="wide" hidden>Add to home screen</button></div>
+</section>
 </main>
+<nav id="tabs" role="tablist"><button id="t-today" data-icon="run">Run</button><button id="t-plan" data-icon="plan">Plan</button><button id="t-log" data-icon="log">Log</button><button id="t-set" data-icon="gear">Settings</button></nav>
 
 <style>
-#live{position:fixed;inset:0;z-index:9;color:#fff;background:var(--walk);display:flex;flex-direction:column;padding:20px;text-align:center;overflow:auto}
-#live[hidden]{display:none}#live.run{background:var(--run)}#live.warm,#live.cool{background:var(--ease)}
-#phase{font:700 56px/1 var(--d);margin-top:auto}
-#count{font:700 min(40vw,190px)/1 var(--d);font-variant-numeric:tabular-nums}
+#live{position:fixed;left:0;right:0;top:0;height:100vh;height:100dvh;z-index:9;color:#fff;background:var(--walk);display:flex;flex-direction:column;padding:calc(16px + var(--st)) 20px calc(16px + var(--sb));text-align:center;overflow:auto}
+#live.run{background:var(--run)}#live.warm,#live.cool{background:var(--ease)}
+#live .row{font-weight:600}
+#face{margin:auto 0;padding:8px 0}
+#phase{font:700 clamp(40px,8dvh,64px)/1.05 var(--d)}
+#count{font:700 min(42vw,25dvh,200px)/1 var(--d);font-variant-numeric:tabular-nums}
 #next{font-size:20px}
-#bar{height:10px;background:#ffffff40;border-radius:5px;margin:22px 0 8px;overflow:hidden}#bar i{display:block;height:100%;background:#fff;width:0}
+#bar{flex:none;height:12px;background:#ffffff40;border-radius:6px;margin:0 0 8px;overflow:hidden}#bar i{display:block;height:100%;background:#fff;width:0}
 #totals{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
-#ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:auto;padding-top:20px}
-#live button{background:#ffffff22;border-color:#ffffff66;color:#fff;min-height:60px;font-weight:600}
-#live #pause{background:#fff;color:#14201d}
-#note{font-size:14px;margin-top:10px;min-height:20px}
+#live button{background:#ffffff22;border-color:#ffffff66;color:#fff;font-weight:600}
+#mute{align-self:center;margin-top:14px;min-width:200px;flex:none}
+#ctl{display:grid;grid-template-columns:1fr 1.35fr 1fr;align-items:center;gap:12px;margin-top:14px}
+#ctl button{flex-direction:column;gap:2px;min-height:76px;border-radius:22px}
+#live #pause{background:#fff;color:#14201d;min-height:100px;border-radius:30px}#pause svg{width:34px;height:34px}
+#note{font-size:13px;margin-top:10px;min-height:20px;opacity:.9}
+@media (max-height:620px){#note{display:none}#mute{margin-top:8px}#ctl{margin-top:8px}#ctl button{min-height:64px}#live #pause{min-height:80px}}
+#finish{position:fixed;inset:0;z-index:10;background:var(--bg);padding:calc(24px + var(--st)) 20px calc(20px + var(--sb));overflow:auto}#finish>div{max-width:480px;margin:0 auto}
+.feel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.feel button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 </style>
 <div id="live" hidden role="dialog" aria-label="Session timer">
 <div class="row"><span id="lname"></span><span id="rep"></span></div>
-<div id="phase" aria-live="assertive"></div><div id="count"></div><div id="next"></div>
-<button id="mute" style="align-self:center;margin-top:16px;min-width:200px"></button>
+<div id="face"><div id="phase" aria-live="assertive"></div><div id="count"></div><div id="next"></div></div>
 <div id="bar"><i></i></div><div id="totals"><span id="el"></span><span id="left"></span></div>
-<div id="ctl"><button id="skip">Skip</button><button id="pause">Pause</button><button id="end">End</button></div>
+<button id="mute"></button>
+<div id="ctl"><button id="skip"></button><button id="pause"></button><button id="end"></button></div>
 <div id="note"></div>
 </div>
 
-<style>
-#finish{position:fixed;inset:0;z-index:10;background:var(--bg);padding:20px;overflow:auto}#finish[hidden]{display:none}#finish>div{max-width:480px;margin:0 auto}
-</style>
 <div id="finish" hidden><div>
 <h2>Save this run</h2><p class="mute" id="fsum"></p>
-<label for="effort">How did it feel?</label><select id="effort"><option>Easy</option><option selected>OK</option><option>Hard</option><option>Pain (something hurt)</option></select>
+<label id="fl">How did it feel?</label><div class="feel" role="group" aria-labelledby="fl" id="feel"></div><input type="hidden" id="effort" value="OK">
 <label for="km">Distance in km (from Strava, optional)</label><input id="km" type="number" step="0.01" min="0" inputmode="decimal">
 <p id="advice" class="mute"></p>
-<button class="go" id="save">Save run</button><button id="discard" style="width:100%;margin-top:8px">Don't save</button>
+<button class="go" id="save">Save run</button><button id="discard" class="wide">Don't save</button>
 </div></div>
 
 <script src="firebase-config.js"></script>
@@ -161,41 +192,50 @@ const done=id=>log.some(e=>slot(e.sid)===slot(id)&&e.full&&!e.repeat);
 const runsOf=id=>log.filter(e=>slot(e.sid)===slot(id));
 const nextS=()=>{let last=-1;S.forEach((s,i)=>{if(done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',next:'<path d="m9 5 7 7-7 7"/>'};
+const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',next:'<path d="m9 5 7 7-7 7"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',skip:'<path d="M5 5v14l10-7zM19 5v14"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',run:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 3v3M18 7.5l1.5-1.5"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',log:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',gear:'<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
 function icon(n){const e=el("span","ic");e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;return e}
-function setLabel(b,n,text){const i=icon(n);i.style.marginRight="8px";b.replaceChildren(i,document.createTextNode(text))}
+function setLabel(b,n,text){const i=icon(n);i.classList.add("gap");b.replaceChildren(i,document.createTextNode(text))}
 // one sound setting, shared by the home screen and the timer
 const soundOn=()=>sound=="on";
-function toggleSound(){sound=soundOn()?"off":"on";cache();if(soundOn()){ctxInit();beep("tick")}note();renderToday()}
+function toggleSound(){sound=soundOn()?"off":"on";cache();if(soundOn()){ctxInit();beep("tick")}note();renderSound()}
+function renderSound(){const n=soundOn()?"on":"off",t=soundOn()?"Sound on":"Sound off",h=$("snd");h.replaceChildren(icon(n));h.setAttribute("aria-label",t);h.setAttribute("aria-pressed",soundOn());setLabel($("snd2"),n,t);$("snd2").setAttribute("aria-pressed",soundOn());$("test").disabled=!soundOn()}
 function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true");segs(p).forEach(x=>{const i=el("i");i.style.flex=x.d;i.style.background=`var(--${x.t=="run"?"run":x.t=="walk"?"walk":"ease"})`;d.append(i)});return d}
 
+let openOwn=false;const weekOpen={};
+const stat=(box,v,l)=>{const d=el("div");d.append(el("b","",v),el("span","",l));box.append(d)};
 function renderToday(){
  const p=sel||nextS(),box=$("today");box.textContent="";
- const c=el("div","card");c.append(el("div","mute",`Week ${p.wk} of ${weeks.length}`),el("h2","",p.name+(done(p.id)?" (done)":"")),el("p","",desc(p)),strip(p),el("p","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Includes 5 min warm-up walk and 5 min cool-down walk. Run slowly enough to talk."));
- const b=el("button","go","Start session");b.onclick=()=>start(p);c.append(b);box.append(c);
+ const count=S.filter(x=>done(x.id)).length;
+ const top=el("div","row mute");top.append(el("span","",`Week ${p.wk} of ${weeks.length}`),el("span","",`${count} of ${S.length} sessions done`));
+ const m=el("div","meter"),fill=el("i");fill.style.width=count/S.length*100+"%";m.append(fill);box.append(top,m);
+ const chips=el("div","chips");S.filter(x=>x.wk==p.wk).forEach((x,j)=>{const b=el("button"),name=x.race?"Race":["A","B","Long"][j];if(done(x.id))setLabel(b,"check",name);else b.textContent=name;b.setAttribute("aria-pressed",x.id==p.id);b.setAttribute("aria-label",x.name+(done(x.id)?", done":""));b.onclick=()=>{sel=x;renderToday()};chips.append(b)});box.append(chips);
+ const c=el("div","card");c.append(el("h2","",p.name),el("div","mute",weeks[p.wk-1].note));
+ const st=el("div","stats");stat(st,short(p.run),"run");stat(st,short(p.walk),"walk");stat(st,"× "+p.reps,"rounds");stat(st,Math.round(total(p)/60)+" min","total");
+ c.append(st,strip(p),el("div","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Includes 5 min warm-up and 5 min cool-down walks. Run slowly enough to talk."));box.append(c);
+ const bar=el("div","startbar"),b=el("button","go");setLabel(b,"play","Start session");b.onclick=()=>start(p);bar.append(b);box.append(bar);
  box.append(el("p","mute","Before: dynamic stretches. After: static stretches."));
- const a=el("div","row");a.style.margin="10px 0 16px";const o=el("button");setLabel(o,soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");o.setAttribute("aria-pressed",soundOn());o.onclick=toggleSound;a.append(o);box.append(a);
- const t=el("button","","Test the beeps");t.disabled=!soundOn();t.onclick=()=>{ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};a.append(t);
- const q=el("div","card");q.append(el("h3","","Your own intervals"));const g=el("div","grid");
- [["run","Run (sec)"],["walk","Walk (sec)"],["min","Total (min)"]].forEach(([k,l])=>{const w=el("label","",l),i=el("input");i.type="number";i.min=k=="min"?5:10;i.id="c-"+k;i.value=custom[k];i.onchange=()=>{custom[k]=Math.min(k=="min"?120:900,Math.max(+i.min,Math.round(+i.value)||+i.min));i.value=custom[k];cache()};w.append(i);g.append(w)});
- const cb=el("button","","Start my intervals");cb.style.cssText="width:100%;margin-top:10px";cb.onclick=()=>start({id:"custom",name:"Own intervals",run:custom.run,walk:custom.walk,reps:Math.max(1,Math.round(custom.min*60/(custom.run+custom.walk)))});
+ const q=el("details","card");q.open=openOwn;const qh=el("summary");qh.append(el("h3","","Your own intervals"));qh.onclick=()=>openOwn=!q.open;q.append(qh);const g=el("div","grid");
+ [["run","Run (sec)"],["walk","Walk (sec)"],["min","Total (min)"]].forEach(([k,l])=>{const w=el("label","",l),i=el("input");i.type="number";i.inputMode="numeric";i.min=k=="min"?5:10;i.id="c-"+k;i.value=custom[k];i.onchange=()=>{custom[k]=Math.min(k=="min"?120:900,Math.max(+i.min,Math.round(+i.value)||+i.min));i.value=custom[k];cache()};w.append(i);g.append(w)});
+ const cb=el("button","wide","Start my intervals");cb.onclick=()=>start({id:"custom",name:"Own intervals",run:custom.run,walk:custom.walk,reps:Math.max(1,Math.round(custom.min*60/(custom.run+custom.walk)))});
  q.append(g,el("p","mute","Total excludes the warm-up and cool-down."),cb);box.append(q)}
 function renderPlan(){
  const box=$("plan");box.textContent="";if(notice){const m=el("div","card ok");m.setAttribute("role","status");m.append(icon("check"),el("span","",notice));box.append(m)}box.append(goalCard());
- weeks.forEach((w,n)=>{const c=el("div","card");c.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));
-  S.filter(s=>s.wk==n+1).forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));b.append(x,icon(done(s.id)?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
+ const current=nextS().wk;
+ weeks.forEach((w,n)=>{const list=S.filter(s=>s.wk==n+1),c=el("details","card week");c.open=weekOpen[n]??(n+1==current);
+  const h=el("summary"),head=el("div","row"),name=el("div");name.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));head.append(name,el("span","mute",`${list.filter(s=>done(s.id)).length} of ${list.length} done`));h.append(head);h.onclick=()=>weekOpen[n]=!c.open;c.append(h);
+  list.forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));b.append(x,icon(done(s.id)?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
 function renderLog(){
  const box=$("log");box.textContent="";
  const mins=log.reduce((a,e)=>a+e.sec,0)/60,km=log.reduce((a,e)=>a+(e.km||0),0);
- const c=el("div","card");c.append(el("h2","",`${log.length} run${log.length==1?"":"s"} · ${Math.round(mins)} min · ${km.toFixed(1)} km`));box.append(c);
+ const st=el("div","stats three");stat(st,log.length,log.length==1?"run":"runs");stat(st,Math.round(mins),"minutes");stat(st,km.toFixed(1),"km");box.append(st);
  if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
  [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${e.label}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
-  const d=el("button","","Delete");d.onclick=()=>{if(d.textContent=="Delete"){d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
-function render(){$("h1").textContent=`Road to ${plan.km} km`;
+  const d=el("button","del");d.append(icon("trash"));d.setAttribute("aria-label","Delete this run");d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
+function render(){$("h1").textContent=`Road to ${plan.km} km`;renderSound();
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
- $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}. `+(left<planLeft?`${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"Go in order, on any day.")):`${weeks.length} weeks, 3 runs a week. Go in order, on any day.`;renderToday();renderPlan();renderLog()}
-function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
-["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";if(k!="today")sel=null;show(k)});
+ $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}`+(left<planLeft?`. ${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"")):`${weeks.length} weeks, 3 runs a week`;renderToday();renderPlan();renderLog()}
+function show(v){["today","plan","log","set"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
+["today","plan","log","set"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";if(k!="today")sel=null;show(k)});
 
 // sound
 let ctx=null;
@@ -212,19 +252,22 @@ const ACTIVE="coach-active",TITLE=document.title;
 function keep(v){try{v?localStorage.setItem(ACTIVE,JSON.stringify(v)):localStorage.removeItem(ACTIVE)}catch(e){}}
 function persist(){if(R&&!closing&&!R.stopped)keep({p:R.p,at:Math.min(now(),R.len),saved:Date.now(),paused:R.paused,ran:R.ran})}
 const phaseIcon=c=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${c}"/><circle cx="32" cy="32" r="14" fill="#fff"/></svg>`);
-function tab(phase){$("fav").href=phase?phaseIcon(phase=="run"?"#c63d17":phase=="walk"?"#0f6b73":"#4d5a78"):"icon.svg";if(!phase)document.title=TITLE}
+const baseTheme=()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+function tab(phase){$("tc").content=phase?(phase=="run"?"#c63d17":phase=="walk"?"#0f6b73":"#4d5a78"):baseTheme();$("fav").href=phase?phaseIcon(phase=="run"?"#c63d17":phase=="walk"?"#0f6b73":"#4d5a78"):"icon.svg";if(!phase)document.title=TITLE}
 async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
 function note(){if(!R)return;if(needTap&&soundOn()){setLabel($("mute"),"on","Tap the screen for sound");$("note").textContent="Your timer kept counting while the page was closed.";return}setLabel($("mute"),soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");$("mute").setAttribute("aria-pressed",soundOn());$("note").textContent=lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
 const now=()=>R.paused?R.at:(Date.now()-R.t0)/1000;
+const pauseLabel=()=>setLabel($("pause"),R.paused?"play":"pause",R.paused?"Resume":"Pause");
 function start(p,old){
  const a=segs(p),len=total(p);needTap=!!old;
  const at=old?Math.min(len,old.at+(old.paused?0:Math.max(0,(Date.now()-old.saved)/1000))):0;
  R={p,a,len,i:-1,paused:!!(old&&old.paused),t0:Date.now()-at*1000,at,ran:old?old.ran:0,last:old?old.at:0,tick:0};
- $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;$("pause").textContent=R.paused?"Resume":"Pause";
+ $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;pauseLabel();setLabel($("skip"),"skip","Skip");setLabel($("end"),"stop","End");
+ if(!history.state?.live)history.pushState({live:1},"");
  if(!old)ctxInit();
  wake();R.timer=setInterval(frame,200);frame()}
 $("live").addEventListener("click",e=>{if(!needTap||!R)return;const own=soundOn()&&e.target.closest("#mute");needTap=false;ctxInit();wake();note();if(own)e.stopPropagation()},true);
-function setPaused(v){if(!R||R.paused===v)return;if(v)R.at=now();else R.t0=Date.now()-R.at*1000;R.paused=v;$("pause").textContent=v?"Resume":"Pause";persist()}
+function setPaused(v){if(!R||R.paused===v)return;if(v)R.at=now();else R.t0=Date.now()-R.at*1000;R.paused=v;pauseLabel();persist()}
 function frame(){
  if(!R)return;if(ctx&&ctx.state!="running"&&soundOn())ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
  if(dt>0){R.a.forEach(x=>{if(x.t=="run")R.ran+=Math.max(0,Math.min(t,x.s+x.d)-Math.max(R.last,x.s))});R.last=t}
@@ -240,17 +283,21 @@ function finish(full){
  const r=R;r.stopped=true;clearInterval(r.timer);if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
  result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
- keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();showFinish()}
-function showFinish(){$("finish").hidden=false;$("km").value="";$("effort").value="OK";$("fsum").textContent=`${result.label}: ${mmss(result.sec)}, of which ${mmss(result.ran)} running.`;advise()}
+ keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();if(history.state?.live)history.back();showFinish()}
+function showFinish(){$("finish").hidden=false;$("km").value="";pickEffort("OK");$("fsum").textContent=`${result.label}: ${mmss(result.sec)}, of which ${mmss(result.ran)} running.`;advise()}
 function restore(){let o=null;try{o=JSON.parse(localStorage.getItem(ACTIVE))}catch(e){}
  if(!o)return;if(o.result){result=o.result;showFinish()}else if(o.p)start(o.p,o)}
 addEventListener("pagehide",()=>{persist();closing=true});addEventListener("pageshow",()=>{closing=false});
 function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
-$("effort").onchange=advise;
+const FEEL=[["Easy","Easy"],["OK","OK"],["Hard","Hard"],["Pain (something hurt)","Pain, something hurt"]];
+function pickEffort(v){$("effort").value=v;[...$("feel").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==v));advise()}
+FEEL.forEach(([v,t])=>{const b=el("button","",t);b.dataset.v=v;b.onclick=()=>pickEffort(v);$("feel").append(b)});
 $("mute").onclick=toggleSound;
 $("pause").onclick=()=>setPaused(!R.paused);
 $("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
-$("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){b.textContent="Tap again";setTimeout(()=>b.textContent="End",2500);return}b.textContent="End";finish(false)};
+$("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){setLabel(b,"stop","Tap again");setTimeout(()=>setLabel(b,"stop","End"),2500);return}setLabel(b,"stop","End");finish(false)};
+// the phone's back button must not leave a running session
+addEventListener("popstate",()=>{if(R)history.pushState({live:1},"")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&R){wake();if(ctx)ctx.resume();frame()}});
 $("save").onclick=()=>{keep();const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
 $("discard").onclick=()=>{keep();$("finish").hidden=true};
@@ -282,6 +329,17 @@ async function sync(){
     onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,...path),{includeMetadataChanges:true},q=>next({metadata:q.metadata,docs:q.docs.map(d=>({id:d.id,data:()=>({...d.data(),...(d.metadata.hasPendingWrites?{pending:true}:{})})}))}),err)};
    listen();render()})
  }catch(e){$("who").textContent="Couldn't load sign-in. Runs stay on this device."}}
+$("snd").onclick=$("snd2").onclick=toggleSound;
+$("test").onclick=()=>{ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};
+document.querySelectorAll("#tabs [data-icon]").forEach(b=>setLabel(b,b.dataset.icon,b.textContent));
+new MutationObserver(()=>$("t-set").classList.toggle("warn",!$("who").textContent.startsWith("Syncing"))).observe($("who"),{childList:true,characterData:true,subtree:true});
+let install=null;const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
+$("install").hidden=standalone;
+$("how").textContent=/iPhone|iPad/.test(navigator.userAgent)?"In Safari, tap the Share button, then Add to Home Screen. It opens full screen, without the browser bars.":"Open your browser menu and choose Add to Home screen or Install app. It opens full screen, without the browser bars.";
+addEventListener("beforeinstallprompt",e=>{e.preventDefault();install=e;$("add").hidden=false});
+$("add").onclick=async()=>{if(!install)return;await install.prompt();install=null;$("add").hidden=true};
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+$("tc").content=baseTheme();
 show("today");restore();sync();
 </script>
 </body>
