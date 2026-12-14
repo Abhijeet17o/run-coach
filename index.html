@@ -28,7 +28,9 @@ input,select{background:var(--card);border:1px solid var(--line);border-radius:8
 label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .sess{white-space:normal;width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
-summary{cursor:pointer;list-style:none;position:relative;padding-right:28px}summary::-webkit-details-marker{display:none}summary::after{content:"▾";position:absolute;right:2px;top:8px;font-size:20px}details[open] summary::after{content:"▴"}
+summary{cursor:pointer;list-style:none;position:relative;padding-right:28px}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:12px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open] summary::after{top:17px;transform:rotate(-135deg)}
+.ok{display:flex;gap:10px;align-items:center;border-color:var(--walk);border-width:2px}.ran{font-size:14px;font-weight:600;color:var(--walk)}
+.ic{display:inline-flex;vertical-align:-4px}.ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 </style>
 </head>
 <body>
@@ -117,11 +119,11 @@ const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
 const weeksTo=(date,from)=>Math.floor(Math.round((new Date(date+"T12:00")-(from?new Date(from+"T12:00"):today()))/864e5)/7)+1;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const startDate=()=>plan.start||iso(log.length?new Date(Math.min(...log.map(e=>e.ts))):today());
-let goalOpen=false;
+let goalOpen=false,notice="";
 const niceDate=d=>new Date(d+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
-// weeks you have already run stay as they were; the rest are rebuilt towards the new goal
+// weeks with any run in them stay as they were; the rest are rebuilt towards the new goal
 function draftPlan(km,date,start){
- const keep=Math.max(0,...S.filter(x=>done(x.id)).map(x=>x.wk)),kept=weeks.slice(0,keep).map(w=>({...w,race:false}));
+ const keep=Math.max(0,...S.filter(x=>runsOf(x.id).length).map(x=>x.wk)),kept=weeks.slice(0,keep).map(w=>({...w,race:false}));
  const s0=keep?Math.max(0,LADDER.findIndex(l=>l[0]>=kept[keep-1].run)):0,L0=keep?Math.max(30,...kept.map(w=>w.long)):30;
  const need=Math.max(4,weeksFor(km)),total=date?Math.min(52,Math.max(1,weeksTo(date,start))):Math.max(need,keep+4);
  const rest=makeWeeks(Math.max(1,total-keep),km,s0,L0),ws=kept.concat(rest),peak=Math.max(...ws.map(w=>w.long)),tight=ws.length<need||peak<peakFor(km)*.9;
@@ -141,8 +143,8 @@ function goalCard(){
   d=draftPlan(k,date.value,start.value);b.disabled=false;
   info.textContent=`${d.N} week${d.N==1?"":"s"}, 3 runs a week. Longest run/walk: about ${d.peak} min.`+(d.tight?` This is tight: allow about ${d.need} weeks from your start date for ${k} km. Move the date or pick a shorter distance.`:"")+(k>21.1?" Check with your physio or a doctor before training this far.":"")};
  km.oninput=preview;date.oninput=preview;start.oninput=preview;
- b.onclick=()=>{if(!d)return;setPlan(d.plan);goalOpen=false;sel=null;cache();savePlan();show("today")};
- c.append(info,b,el("p","mute","Weeks count from your start date. Weeks you have already run stay the same, and your log is kept."));preview();return c}
+ b.onclick=()=>{if(!d)return;setPlan(d.plan);goalOpen=false;sel=null;cache();savePlan();const n=S.filter(x=>runsOf(x.id).length).length;notice=`Plan updated: ${d.N} week${d.N==1?"":"s"} to ${d.plan.km} km.`+(n?` The ${n==1?"session":n+" sessions"} you have run ${n==1?"is":"are"} still in it.`:"");show("plan")};
+ c.append(info,b,el("p","mute","Weeks count from your start date. Weeks you have run in stay the same, and your log is kept."));preview();return c}
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 const short=s=>s<60?s+" s":s%60?mmss(s)+" min":s/60+" min";
 const total=p=>600+(p.run+p.walk)*p.reps;
@@ -150,14 +152,21 @@ const desc=p=>`${short(p.run)} run, ${short(p.walk)} walk × ${p.reps} · ${Math
 function segs(p){const a=[{t:"warm",d:300}];for(let i=1;i<=p.reps;i++)a.push({t:"run",d:p.run,i},{t:"walk",d:p.walk,i});a.push({t:"cool",d:300});let s=0;a.forEach(x=>{x.s=s;s+=x.d});return a}
 const NAME={warm:"Warm-up walk",run:"RUN",walk:"WALK",cool:"Cool-down walk"};
 
-let log=[],col=null,custom={run:30,walk:120,min:30},sound="mix",muted=false,sel=null;
-try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound||sound;if(c.plan&&c.plan.weeks)setPlan(c.plan)}catch(e){}
+let log=[],col=null,custom={run:30,walk:120,min:30},sound="on",sel=null;
+try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound=="off"?"off":"on";if(c.plan&&c.plan.weeks)setPlan(c.plan)}catch(e){}
 const cache=()=>{try{localStorage.setItem("coach",JSON.stringify({log,custom,sound,plan}))}catch(e){}};
 // match by week and session, so a run stays ticked when the goal changes
 const slot=id=>String(id).replace(/^p\d+-/,"");
 const done=id=>log.some(e=>slot(e.sid)===slot(id)&&e.full&&!e.repeat);
+const runsOf=id=>log.filter(e=>slot(e.sid)===slot(id));
 const nextS=()=>{let last=-1;S.forEach((s,i)=>{if(done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',next:'<path d="m9 5 7 7-7 7"/>'};
+function icon(n){const e=el("span","ic");e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;return e}
+function setLabel(b,n,text){const i=icon(n);i.style.marginRight="8px";b.replaceChildren(i,document.createTextNode(text))}
+// one sound setting, shared by the home screen and the timer
+const soundOn=()=>sound=="on";
+function toggleSound(){sound=soundOn()?"off":"on";cache();if(soundOn()){ctxInit();beep("tick")}note();renderToday()}
 function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true");segs(p).forEach(x=>{const i=el("i");i.style.flex=x.d;i.style.background=`var(--${x.t=="run"?"run":x.t=="walk"?"walk":"ease"})`;d.append(i)});return d}
 
 function renderToday(){
@@ -165,16 +174,16 @@ function renderToday(){
  const c=el("div","card");c.append(el("div","mute",`Week ${p.wk} of ${weeks.length}`),el("h2","",p.name+(done(p.id)?" (done)":"")),el("p","",desc(p)),strip(p),el("p","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Includes 5 min warm-up walk and 5 min cool-down walk. Run slowly enough to talk."));
  const b=el("button","go","Start session");b.onclick=()=>start(p);c.append(b);box.append(c);
  box.append(el("p","mute","Before: dynamic stretches. After: static stretches."));
- const a=el("label","","Sound"),o=el("select");o.id="snd";[["mix","Beeps with my music (screen stays on)"],["lock","Beeps with screen locked (stops music)"],["off","No sound"]].forEach(([v,x])=>{const q=el("option","",x);q.value=v;o.append(q)});o.value=sound;o.onchange=()=>{sound=o.value;cache();renderToday()};a.append(o);box.append(a);
- const t=el("button","","Test the run and walk beeps");t.style.margin="10px 0 16px";t.disabled=sound=="off";t.onclick=()=>{muted=false;ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};box.append(t);
+ const a=el("div","row");a.style.margin="10px 0 16px";const o=el("button");setLabel(o,soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");o.setAttribute("aria-pressed",soundOn());o.onclick=toggleSound;a.append(o);box.append(a);
+ const t=el("button","","Test the beeps");t.disabled=!soundOn();t.onclick=()=>{ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};a.append(t);
  const q=el("div","card");q.append(el("h3","","Your own intervals"));const g=el("div","grid");
  [["run","Run (sec)"],["walk","Walk (sec)"],["min","Total (min)"]].forEach(([k,l])=>{const w=el("label","",l),i=el("input");i.type="number";i.min=k=="min"?5:10;i.id="c-"+k;i.value=custom[k];i.onchange=()=>{custom[k]=Math.min(k=="min"?120:900,Math.max(+i.min,Math.round(+i.value)||+i.min));i.value=custom[k];cache()};w.append(i);g.append(w)});
  const cb=el("button","","Start my intervals");cb.style.cssText="width:100%;margin-top:10px";cb.onclick=()=>start({id:"custom",name:"Own intervals",run:custom.run,walk:custom.walk,reps:Math.max(1,Math.round(custom.min*60/(custom.run+custom.walk)))});
  q.append(g,el("p","mute","Total excludes the warm-up and cool-down."),cb);box.append(q)}
 function renderPlan(){
- const box=$("plan");box.textContent="";box.append(goalCard());
+ const box=$("plan");box.textContent="";if(notice){const m=el("div","card ok");m.setAttribute("role","status");m.append(icon("check"),el("span","",notice));box.append(m)}box.append(goalCard());
  weeks.forEach((w,n)=>{const c=el("div","card");c.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));
-  S.filter(s=>s.wk==n+1).forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));b.append(x,el("span","",done(s.id)?"✓":"›"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
+  S.filter(s=>s.wk==n+1).forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));b.append(x,icon(done(s.id)?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
 function renderLog(){
  const box=$("log");box.textContent="";
  const mins=log.reduce((a,e)=>a+e.sec,0)/60,km=log.reduce((a,e)=>a+(e.km||0),0);
@@ -186,58 +195,49 @@ function render(){$("h1").textContent=`Road to ${plan.km} km`;
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
  $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}. `+(left<planLeft?`${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"Go in order, on any day.")):`${weeks.length} weeks, 3 runs a week. Go in order, on any day.`;renderToday();renderPlan();renderLog()}
 function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
-["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;if(k!="today")sel=null;show(k)});
+["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";if(k!="today")sel=null;show(k)});
 
 // sound
 let ctx=null;
-function ctxInit(){try{if(navigator.audioSession)navigator.audioSession.type=sound=="lock"?"playback":"ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
+function ctxInit(){try{if(navigator.audioSession)navigator.audioSession.type="ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
 // soft chimes: [start s, length s, Hz]. Sine waves that fade in and out, so nothing starts or stops with a jolt.
 const TONES={run:[[0,.45,523],[.22,.45,659],[.44,.8,784]],walk:[[0,.5,659],[.32,.9,523]],tick:[[0,.18,587]],end:[[0,.5,523],[.3,.5,659],[.6,1.2,784]]};
 const PEAK=k=>k=="tick"?.18:.4,FADE=.04;
 TONES.warm=TONES.walk;TONES.cool=TONES.walk;
-function beep(k){if(!ctx||muted)return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(PEAK(k),t+FADE);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
-function wav(a,len){const R=8000,n=Math.ceil((len+2)*R),b=new ArrayBuffer(44+n),v=new DataView(b),u=new Uint8Array(b,44);u.fill(128);
- const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));str(0,"RIFF");v.setUint32(4,36+n,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);str(36,"data");v.setUint32(40,n,true);
- const put=(T,k)=>TONES[k].forEach(([at,d,f])=>{const s=Math.round((T+at)*R);for(let i=0;i<d*R&&s+i<n;i++)if(s+i>=0){const x=i/R,env=x<FADE?x/FADE:(d-x)/(d-FADE);u[s+i]=Math.max(0,Math.min(255,u[s+i]+Math.round(127*PEAK(k)*env*Math.sin(2*Math.PI*f*x))))}});
- a.forEach((x,i)=>{if(i){put(x.s,x.t);[3,2,1].forEach(k=>put(x.s-k,"tick"))}else put(.1,"walk")});put(len,"end");
- return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+function beep(k){if(!ctx||!soundOn())return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(PEAK(k),t+FADE);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
 
 // timer
 let R=null,lock=null,closing=false,needTap=false;
 const ACTIVE="coach-active",TITLE=document.title;
 function keep(v){try{v?localStorage.setItem(ACTIVE,JSON.stringify(v)):localStorage.removeItem(ACTIVE)}catch(e){}}
-function persist(){if(R&&!closing&&!R.stopped)keep({p:R.p,at:Math.min(now(),R.len),saved:Date.now(),paused:R.paused,ran:R.ran,muted})}
+function persist(){if(R&&!closing&&!R.stopped)keep({p:R.p,at:Math.min(now(),R.len),saved:Date.now(),paused:R.paused,ran:R.ran})}
 const phaseIcon=c=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${c}"/><circle cx="32" cy="32" r="14" fill="#fff"/></svg>`);
 function tab(phase){$("fav").href=phase?phaseIcon(phase=="run"?"#c63d17":phase=="walk"?"#0f6b73":"#4d5a78"):"icon.svg";if(!phase)document.title=TITLE}
 async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
-function note(){if(!R)return;if(needTap&&!muted){$("mute").textContent="🔊 Tap the screen for sound";$("note").textContent="Your timer kept counting while the page was closed.";return}$("mute").textContent=muted?"🔇 Sound off · tap for on":"🔊 Sound on · tap for off";$("mute").setAttribute("aria-pressed",!muted);$("note").textContent=R.audio?"You can lock the screen. Check this once before relying on it, and keep the volume up.":lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
-const now=()=>R.audio?R.audio.currentTime:(R.paused?R.at:(Date.now()-R.t0)/1000);
-function attachAudio(){
- if(!R||R.audio)return;try{const me=R,au=new Audio(wav(R.a,R.len));au.muted=muted;au.currentTime=now();
-  au.play().then(()=>{if(R!==me||me.stopped){au.pause();return}au.currentTime=now();me.audio=au;
-   au.onpause=()=>{if(R===me&&!au.ended&&!me.stopped&&!closing)setPaused(true,true)};au.onplay=()=>{if(R===me)setPaused(false,true)};note()}).catch(note)}catch(e){}}
+function note(){if(!R)return;if(needTap&&soundOn()){setLabel($("mute"),"on","Tap the screen for sound");$("note").textContent="Your timer kept counting while the page was closed.";return}setLabel($("mute"),soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");$("mute").setAttribute("aria-pressed",soundOn());$("note").textContent=lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
+const now=()=>R.paused?R.at:(Date.now()-R.t0)/1000;
 function start(p,old){
- const a=segs(p),len=total(p);muted=old?!!old.muted:sound=="off";needTap=!!old;
+ const a=segs(p),len=total(p);needTap=!!old;
  const at=old?Math.min(len,old.at+(old.paused?0:Math.max(0,(Date.now()-old.saved)/1000))):0;
- R={p,a,len,i:-1,paused:!!(old&&old.paused),t0:Date.now()-at*1000,at,audio:null,ran:old?old.ran:0,last:old?old.at:0,tick:0};
+ R={p,a,len,i:-1,paused:!!(old&&old.paused),t0:Date.now()-at*1000,at,ran:old?old.ran:0,last:old?old.at:0,tick:0};
  $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;$("pause").textContent=R.paused?"Resume":"Pause";
- if(!old){ctxInit();if(sound=="lock")attachAudio()}
+ if(!old)ctxInit();
  wake();R.timer=setInterval(frame,200);frame()}
-$("live").addEventListener("click",()=>{if(!needTap||!R)return;needTap=false;ctxInit();if(sound=="lock"&&!R.paused)attachAudio();wake();note()},true);
-function setPaused(v,fromAudio){if(!R||R.paused===v)return;if(!R.audio){if(v){R.at=now()}else R.t0=Date.now()-R.at*1000}R.paused=v;if(R.audio&&!fromAudio)v?R.audio.pause():R.audio.play().catch(()=>{});$("pause").textContent=v?"Resume":"Pause";persist()}
+$("live").addEventListener("click",e=>{if(!needTap||!R)return;const own=soundOn()&&e.target.closest("#mute");needTap=false;ctxInit();wake();note();if(own)e.stopPropagation()},true);
+function setPaused(v){if(!R||R.paused===v)return;if(v)R.at=now();else R.t0=Date.now()-R.at*1000;R.paused=v;$("pause").textContent=v?"Resume":"Pause";persist()}
 function frame(){
- if(!R)return;if(!R.audio&&ctx&&ctx.state!="running"&&!muted)ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
+ if(!R)return;if(ctx&&ctx.state!="running"&&soundOn())ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
  if(dt>0){R.a.forEach(x=>{if(x.t=="run")R.ran+=Math.max(0,Math.min(t,x.s+x.d)-Math.max(R.last,x.s))});R.last=t}
- if(t>=R.len-.05||(R.audio&&R.audio.ended))return finish(true);
+ if(t>=R.len-.05)return finish(true);
  let i=R.a.findIndex(x=>t<x.s+x.d);const x=R.a[i],rem=Math.ceil(x.s+x.d-t);
- if(i!==R.i){if(R.i>=0&&!R.audio)beep(x.t);if(R.i>=0&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
- else if(!R.audio&&!R.paused&&rem<=3&&rem!==R.tick)beep("tick");
+ if(i!==R.i){if(R.i>=0)beep(x.t);if(R.i>=0&&soundOn()&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
+ else if(!R.paused&&rem<=3&&rem!==R.tick)beep("tick");
  R.tick=rem;$("count").textContent=mmss(rem);$("el").textContent=mmss(t)+" done";$("left").textContent=mmss(R.len-t)+" left";$("bar").firstChild.style.width=t/R.len*100+"%";
  const label=`${x.t=="run"?"RUN":"WALK"} ${mmss(rem)}`;if(document.title!==label){document.title=label;persist()}
  if($("fav").dataset.t!==x.t){$("fav").dataset.t=x.t;tab(x.t)}}
 let result=null;
 function finish(full){
- const r=R;r.stopped=true;clearInterval(r.timer);if(r.audio){r.audio.pause();URL.revokeObjectURL(r.audio.src)}else if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
+ const r=R;r.stopped=true;clearInterval(r.timer);if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
  result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
  keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();showFinish()}
@@ -247,9 +247,9 @@ function restore(){let o=null;try{o=JSON.parse(localStorage.getItem(ACTIVE))}cat
 addEventListener("pagehide",()=>{persist();closing=true});addEventListener("pageshow",()=>{closing=false});
 function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
 $("effort").onchange=advise;
-$("mute").onclick=()=>{muted=!muted;if(!muted){ctxInit();if(!R.audio)beep("tick")}if(R.audio)R.audio.muted=muted;note()};
+$("mute").onclick=toggleSound;
 $("pause").onclick=()=>setPaused(!R.paused);
-$("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.audio)R.audio.currentTime=to;else if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
+$("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
 $("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){b.textContent="Tap again";setTimeout(()=>b.textContent="End",2500);return}b.textContent="End";finish(false)};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&R){wake();if(ctx)ctx.resume();frame()}});
 $("save").onclick=()=>{keep();const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
