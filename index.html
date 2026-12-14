@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Run walk coach</title>
+<link rel="icon" id="fav" type="image/svg+xml" href="icon.svg">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#c63d17">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -199,16 +201,28 @@ function wav(a,len){const R=8000,n=Math.ceil((len+2)*R),b=new ArrayBuffer(44+n),
  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
 
 // timer
-let R=null,lock=null;
+let R=null,lock=null,closing=false,needTap=false;
+const ACTIVE="coach-active",TITLE=document.title;
+function keep(v){try{v?localStorage.setItem(ACTIVE,JSON.stringify(v)):localStorage.removeItem(ACTIVE)}catch(e){}}
+function persist(){if(R&&!closing&&!R.stopped)keep({p:R.p,at:Math.min(now(),R.len),saved:Date.now(),paused:R.paused,ran:R.ran,muted})}
+const phaseIcon=c=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${c}"/><circle cx="32" cy="32" r="14" fill="#fff"/></svg>`);
+function tab(phase){$("fav").href=phase?phaseIcon(phase=="run"?"#c63d17":phase=="walk"?"#0f6b73":"#4d5a78"):"icon.svg";if(!phase)document.title=TITLE}
 async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
-function note(){if(!R)return;$("mute").textContent=muted?"🔇 Sound off · tap for on":"🔊 Sound on · tap for off";$("mute").setAttribute("aria-pressed",!muted);$("note").textContent=R.audio?"You can lock the screen. Check this once before relying on it, and keep the volume up.":lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
+function note(){if(!R)return;if(needTap&&!muted){$("mute").textContent="🔊 Tap the screen for sound";$("note").textContent="Your timer kept counting while the page was closed.";return}$("mute").textContent=muted?"🔇 Sound off · tap for on":"🔊 Sound on · tap for off";$("mute").setAttribute("aria-pressed",!muted);$("note").textContent=R.audio?"You can lock the screen. Check this once before relying on it, and keep the volume up.":lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
 const now=()=>R.audio?R.audio.currentTime:(R.paused?R.at:(Date.now()-R.t0)/1000);
-function start(p){
- muted=sound=="off";ctxInit();const a=segs(p),len=total(p);R={p,a,len,i:-1,paused:false,t0:Date.now(),at:0,audio:null,ran:0,last:0,tick:0};
- if(sound=="lock"){try{const au=new Audio(wav(a,len));R.audio=au;const me=R;au.onpause=()=>{if(R===me&&!au.ended&&!me.stopped)setPaused(true,true)};au.onplay=()=>{if(R===me)setPaused(false,true)};
-   au.play().catch(()=>{if(R!==me)return;me.audio=null;me.t0=Date.now();note()})}catch(e){R.audio=null}}
- $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;$("pause").textContent="Pause";wake();R.timer=setInterval(frame,200);frame()}
-function setPaused(v,fromAudio){if(!R||R.paused===v)return;if(!R.audio){if(v){R.at=now()}else R.t0=Date.now()-R.at*1000}R.paused=v;if(R.audio&&!fromAudio)v?R.audio.pause():R.audio.play().catch(()=>{});$("pause").textContent=v?"Resume":"Pause"}
+function attachAudio(){
+ if(!R||R.audio)return;try{const me=R,au=new Audio(wav(R.a,R.len));au.muted=muted;au.currentTime=now();
+  au.play().then(()=>{if(R!==me||me.stopped){au.pause();return}au.currentTime=now();me.audio=au;
+   au.onpause=()=>{if(R===me&&!au.ended&&!me.stopped&&!closing)setPaused(true,true)};au.onplay=()=>{if(R===me)setPaused(false,true)};note()}).catch(note)}catch(e){}}
+function start(p,old){
+ const a=segs(p),len=total(p);muted=old?!!old.muted:sound=="off";needTap=!!old;
+ const at=old?Math.min(len,old.at+(old.paused?0:Math.max(0,(Date.now()-old.saved)/1000))):0;
+ R={p,a,len,i:-1,paused:!!(old&&old.paused),t0:Date.now()-at*1000,at,audio:null,ran:old?old.ran:0,last:old?old.at:0,tick:0};
+ $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;$("pause").textContent=R.paused?"Resume":"Pause";
+ if(!old){ctxInit();if(sound=="lock")attachAudio()}
+ wake();R.timer=setInterval(frame,200);frame()}
+$("live").addEventListener("click",()=>{if(!needTap||!R)return;needTap=false;ctxInit();if(sound=="lock"&&!R.paused)attachAudio();wake();note()},true);
+function setPaused(v,fromAudio){if(!R||R.paused===v)return;if(!R.audio){if(v){R.at=now()}else R.t0=Date.now()-R.at*1000}R.paused=v;if(R.audio&&!fromAudio)v?R.audio.pause():R.audio.play().catch(()=>{});$("pause").textContent=v?"Resume":"Pause";persist()}
 function frame(){
  if(!R)return;if(!R.audio&&ctx&&ctx.state!="running"&&!muted)ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
  if(dt>0){R.a.forEach(x=>{if(x.t=="run")R.ran+=Math.max(0,Math.min(t,x.s+x.d)-Math.max(R.last,x.s))});R.last=t}
@@ -216,13 +230,19 @@ function frame(){
  let i=R.a.findIndex(x=>t<x.s+x.d);const x=R.a[i],rem=Math.ceil(x.s+x.d-t);
  if(i!==R.i){if(R.i>=0&&!R.audio)beep(x.t);if(R.i>=0&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
  else if(!R.audio&&!R.paused&&rem<=3&&rem!==R.tick)beep("tick");
- R.tick=rem;$("count").textContent=mmss(rem);$("el").textContent=mmss(t)+" done";$("left").textContent=mmss(R.len-t)+" left";$("bar").firstChild.style.width=t/R.len*100+"%"}
+ R.tick=rem;$("count").textContent=mmss(rem);$("el").textContent=mmss(t)+" done";$("left").textContent=mmss(R.len-t)+" left";$("bar").firstChild.style.width=t/R.len*100+"%";
+ const label=`${x.t=="run"?"RUN":"WALK"} ${mmss(rem)}`;if(document.title!==label){document.title=label;persist()}
+ if($("fav").dataset.t!==x.t){$("fav").dataset.t=x.t;tab(x.t)}}
 let result=null;
 function finish(full){
  const r=R;r.stopped=true;clearInterval(r.timer);if(r.audio){r.audio.pause();URL.revokeObjectURL(r.audio.src)}else if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
  result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
- R=null;$("live").hidden=true;$("finish").hidden=false;$("km").value="";$("effort").value="OK";$("fsum").textContent=`${result.label}: ${mmss(sec)}, of which ${mmss(result.ran)} running.`;advise()}
+ keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();showFinish()}
+function showFinish(){$("finish").hidden=false;$("km").value="";$("effort").value="OK";$("fsum").textContent=`${result.label}: ${mmss(result.sec)}, of which ${mmss(result.ran)} running.`;advise()}
+function restore(){let o=null;try{o=JSON.parse(localStorage.getItem(ACTIVE))}catch(e){}
+ if(!o)return;if(o.result){result=o.result;showFinish()}else if(o.p)start(o.p,o)}
+addEventListener("pagehide",()=>{persist();closing=true});addEventListener("pageshow",()=>{closing=false});
 function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
 $("effort").onchange=advise;
 $("mute").onclick=()=>{muted=!muted;if(!muted){ctxInit();if(!R.audio)beep("tick")}if(R.audio)R.audio.muted=muted;note()};
@@ -230,8 +250,8 @@ $("pause").onclick=()=>setPaused(!R.paused);
 $("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.audio)R.audio.currentTime=to;else if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
 $("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){b.textContent="Tap again";setTimeout(()=>b.textContent="End",2500);return}b.textContent="End";finish(false)};
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&R){wake();if(ctx)ctx.resume();frame()}});
-$("save").onclick=()=>{const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
-$("discard").onclick=()=>{$("finish").hidden=true};
+$("save").onclick=()=>{keep();const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
+$("discard").onclick=()=>{keep();$("finish").hidden=true};
 
 // saving across devices: Firebase sign-in, one private folder per person
 let stop=null,owner=null,waitingSnap=null;
@@ -260,7 +280,7 @@ async function sync(){
     onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,...path),{includeMetadataChanges:true},q=>next({metadata:q.metadata,docs:q.docs.map(d=>({id:d.id,data:()=>({...d.data(),...(d.metadata.hasPendingWrites?{pending:true}:{})})}))}),err)};
    listen();render()})
  }catch(e){$("who").textContent="Couldn't load sign-in. Runs stay on this device."}}
-show("today");sync();
+show("today");restore();sync();
 </script>
 </body>
 </html>
