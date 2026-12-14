@@ -38,9 +38,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:12px;pa
 #tabs button.warn::after{content:"";position:absolute;top:6px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:var(--run)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.meter{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:6px 0 14px}.meter i{display:block;height:100%;background:var(--walk)}
-.chips{display:flex;gap:8px;margin-bottom:12px}.chips button{flex:1;font-weight:600}
-.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.week3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 8px}.week3 i{height:8px;border-radius:4px;background:var(--line)}.week3 i.done{background:var(--walk)}.week3 i.now{background:var(--run)}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:14px 0 0;text-align:center}
 .stats div{background:var(--bg);border-radius:12px;padding:8px 2px}.stats b{display:block;font:700 22px/1.2 var(--d);white-space:nowrap}.stats span{font-size:12px;color:var(--mute)}
 .stats.three{grid-template-columns:repeat(3,1fr);margin:0 0 12px}.stats.three div{background:var(--card);border:1px solid var(--line)}
@@ -144,7 +142,7 @@ function makeWeeks(N,km,s0,L0){
  return out}
 const DEF=W.map((w,i)=>({run:w[0],walk:w[1],a:w[2],b:w[3],l:w[4],long:Math.round((w[0]+w[1])*w[4]/60),note:w[5],race:i==9}));
 let plan={id:"",km:10,date:"",weeks:DEF,updated:0},weeks=DEF,S=[];
-function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2;S.push({id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long session":"Session "+k,run:w.run,walk:w.walk,reps:[w.a,w.b,w.l][j],race})}))}
+function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2;S.push({id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long run":`Run ${j+1} of 3`,run:w.run,walk:w.walk,reps:[w.a,w.b,w.l][j],race})}))}
 setPlan(plan);
 const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
 const weeksTo=(date,from)=>Math.floor(Math.round((new Date(date+"T12:00")-(from?new Date(from+"T12:00"):today()))/864e5)/7)+1;
@@ -176,6 +174,8 @@ function goalCard(){
  km.oninput=preview;date.oninput=preview;start.oninput=preview;
  b.onclick=()=>{if(!d)return;setPlan(d.plan);goalOpen=false;sel=null;cache();savePlan();const n=S.filter(x=>runsOf(x.id).length).length;notice=`Plan updated: ${d.N} week${d.N==1?"":"s"} to ${d.plan.km} km.`+(n?` The ${n==1?"session":n+" sessions"} you have run ${n==1?"is":"are"} still in it.`:"");show("plan")};
  c.append(info,b,el("p","mute","Weeks count from your start date. Weeks you have run in stay the same, and your log is kept."));preview();return c}
+// runs saved before the rename still carry the old names
+const pretty=t=>t.replace("Session A","Run 1").replace("Session B","Run 2").replace("Long session","Long run").replace(" of 3","");
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 const short=s=>s<60?s+" s":s%60?mmss(s)+" min":s/60+" min";
 const total=p=>600+(p.run+p.walk)*p.reps;
@@ -205,11 +205,12 @@ let openOwn=false;const weekOpen={};
 const stat=(box,v,l)=>{const d=el("div");d.append(el("b","",v),el("span","",l));box.append(d)};
 function renderToday(){
  const p=sel||nextS(),box=$("today");box.textContent="";
- const count=S.filter(x=>done(x.id)).length;
- const top=el("div","row mute");top.append(el("span","",`Week ${p.wk} of ${weeks.length}`),el("span","",`${count} of ${S.length} sessions done`));
- const m=el("div","meter"),fill=el("i");fill.style.width=count/S.length*100+"%";m.append(fill);box.append(top,m);
- const chips=el("div","chips");S.filter(x=>x.wk==p.wk).forEach((x,j)=>{const b=el("button"),name=x.race?"Race":["A","B","Long"][j];if(done(x.id))setLabel(b,"check",name);else b.textContent=name;b.setAttribute("aria-pressed",x.id==p.id);b.setAttribute("aria-label",x.name+(done(x.id)?", done":""));b.onclick=()=>{sel=x;renderToday()};chips.append(b)});box.append(chips);
- const c=el("div","card");c.append(el("h2","",p.name),el("div","mute",weeks[p.wk-1].note));
+ // one bar per run this week: filled when done, highlighted for the one shown below
+ const week=S.filter(x=>x.wk==p.wk),c=el("div","card"),head=el("div","row");
+ head.append(el("h2","",p.name+(done(p.id)?" (done)":"")),el("span","mute",`Week ${p.wk} of ${weeks.length}`));
+ const bars=el("div","week3");bars.setAttribute("role","img");bars.setAttribute("aria-label",`${week.filter(x=>done(x.id)).length} of ${week.length} runs done this week`);
+ week.forEach(x=>bars.append(el("i",x.id==p.id?"now":done(x.id)?"done":"")));
+ c.append(head,bars,el("div","mute",weeks[p.wk-1].note));
  const st=el("div","stats");stat(st,short(p.run),"run");stat(st,short(p.walk),"walk");stat(st,"× "+p.reps,"rounds");stat(st,Math.round(total(p)/60)+" min","total");
  c.append(st,strip(p),el("div","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Includes 5 min warm-up and 5 min cool-down walks. Run slowly enough to talk."));box.append(c);
  const bar=el("div","startbar"),b=el("button","go");setLabel(b,"play","Start session");b.onclick=()=>start(p);bar.append(b);box.append(bar);
@@ -229,13 +230,13 @@ function renderLog(){
  const mins=log.reduce((a,e)=>a+e.sec,0)/60,km=log.reduce((a,e)=>a+(e.km||0),0);
  const st=el("div","stats three");stat(st,log.length,log.length==1?"run":"runs");stat(st,Math.round(mins),"minutes");stat(st,km.toFixed(1),"km");box.append(st);
  if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
- [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${e.label}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
+ [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${pretty(e.label)}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
   const d=el("button","del");d.append(icon("trash"));d.setAttribute("aria-label","Delete this run");d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
 function render(){$("h1").textContent=`Road to ${plan.km} km`;renderSound();
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
  $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}`+(left<planLeft?`. ${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"")):`${weeks.length} weeks, 3 runs a week`;renderToday();renderPlan();renderLog()}
 function show(v){["today","plan","log","set"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
-["today","plan","log","set"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";if(k!="today")sel=null;show(k)});
+["today","plan","log","set"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";sel=null;show(k)});
 
 // sound
 let ctx=null;
