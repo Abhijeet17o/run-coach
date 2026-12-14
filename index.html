@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>10K run walk coach</title>
+<title>Run walk coach</title>
 <meta name="theme-color" content="#c63d17">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
 <style>
@@ -15,7 +15,7 @@ main{max-width:520px;margin:0 auto;padding:16px}
 h1,h2,h3{font-family:var(--d);margin:0;line-height:1.1}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}
 .mute{color:var(--mute);font-size:14px}
 button,input,select{font:inherit;color:inherit}
-button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+button{white-space:nowrap;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
 button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
 .go{background:var(--run);border-color:var(--run);color:#fff;font:700 24px var(--d);width:100%;min-height:58px}
 nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1}nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -25,12 +25,12 @@ nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1}nav button[aria-selecte
 input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
 label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.sess{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
+.sess{white-space:normal;width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
 </style>
 </head>
 <body>
 <main>
-<h1>Road to 10K</h1>
+<h1 id="h1">Road to 10K</h1>
 <div class="mute" id="sub"></div>
 <div class="row" style="margin-top:10px"><span class="mute" id="who">Not signed in. Runs stay on this device.</span><button id="auth" disabled>Sign in</button></div>
 <nav role="tablist"><button id="t-today">Next run</button><button id="t-plan">Plan</button><button id="t-log">Log</button></nav>
@@ -87,7 +87,52 @@ const W=[
  [180,60,8,8,10,"Easier week to recover"],
  [240,60,8,8,13,"Biggest week"],
  [240,60,6,5,20,"Race week"]];
-const S=[];W.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=i==9&&j==2;S.push({id:`w${i+1}-${k}`,wk:i+1,name:race?"Race day: 10 km":j==2?"Long session":"Session "+k,run:w[0],walk:w[1],reps:w[2+j],race})}));
+// goal and plan
+const LADDER=[[30,120],[45,105],[60,90],[90,90],[120,60],[180,60],[240,60]];
+const lerp=(pts,x)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++){const [a,b]=pts[i-1],[c,d]=pts[i];if(x<=c)return b+(d-b)*(x-a)/(c-a)}return pts[pts.length-1][1]};
+const peakFor=km=>lerp([[3,30],[5,40],[10,68],[15,100],[21.1,140],[30,180],[42.2,210]],km);
+const weeksFor=km=>Math.round(lerp([[3,6],[5,8],[10,10],[15,14],[21.1,20],[30,28],[42.2,36]],km));
+function makeWeeks(N,km,s0,L0){
+ const taper=N>=8&&km>15?2:N>=3?1:0,build=N-taper,T=peakFor(km);
+ const light=i=>i%4==3&&i<build-1,hard=[...Array(build).keys()].filter(i=>!light(i)).length;
+ const out=[];let stage=s0,peak=Math.min(L0,T),h=0;
+ for(let i=0;i<N;i++){
+  let long,note="Build week",top=s0+Math.ceil((6-s0)*(i+1)/Math.max(1,build));
+  if(i>=build){long=peak*(i==N-1?.5:.7);note=i==N-1?"Race week":"Ease off before the race"}
+  else if(light(i)){long=peak*.75;note="Easier week to recover"}
+  else{if(i>0)stage=Math.min(6,stage+1,Math.max(stage,top));
+   const want=L0+(T-L0)*(hard>1?h/(hard-1):0);peak=Math.max(peak,Math.min(want,h==0?peak:peak+Math.max(6,peak*.12),T));long=peak;h++}
+  const [run,walk]=LADDER[stage],reps=m=>Math.max(4,Math.round(m*60/(run+walk)));
+  const short=30+stage*1.5+(km>15?Math.min(15,i):0),race=i==N-1;
+  out.push({run,walk,a:reps(race?short*.7:short),b:reps(race?short*.6:short),l:race?Math.ceil(km*8.5*60/(run+walk)):reps(long),long:Math.round(long),note,race})}
+ return out}
+const DEF=W.map((w,i)=>({run:w[0],walk:w[1],a:w[2],b:w[3],l:w[4],long:Math.round((w[0]+w[1])*w[4]/60),note:w[5],race:i==9}));
+let plan={id:"",km:10,date:"",weeks:DEF,updated:0},weeks=DEF,S=[];
+function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2;S.push({id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long session":"Session "+k,run:w.run,walk:w.walk,reps:[w.a,w.b,w.l][j],race})}))}
+setPlan(plan);
+const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
+const weeksTo=date=>Math.floor(Math.round((new Date(date+"T12:00")-today())/864e5)/7)+1;
+const niceDate=d=>new Date(d+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+function draftPlan(km,date){
+ const started=S.some(x=>done(x.id)),n=started?nextS():null;
+ const s0=n?Math.max(0,LADDER.findIndex(l=>l[0]>=n.run)):0,L0=n?Math.max(30,weeks[Math.max(0,n.wk-(n.wk>1?2:1))].long):30;
+ const need=Math.max(4,weeksFor(km)-s0),N=date?Math.min(52,Math.max(1,weeksTo(date))):need;
+ const ws=makeWeeks(N,km,s0,L0),peak=Math.max(...ws.map(w=>w.long)),tight=N<need||peak<peakFor(km)*.9;
+ return {plan:{id:"p"+Date.now()+"-",km,date,weeks:ws,updated:Date.now()},N,need,peak,tight}}
+function goalCard(){
+ const c=el("div","card");c.append(el("h3","","Your goal"));
+ const field=(id,label,type,value)=>{const l=el("label","",label),i=el("input");i.id=id;i.type=type;i.value=value;l.append(i);c.append(l);return i};
+ const km=field("g-km","Race distance (km)","number",plan.km);km.min=3;km.max=42.2;km.step=.1;
+ const date=field("g-date","Race date (leave empty if not fixed)","date",plan.date);
+ const info=el("p","mute"),b=el("button","go","Make this my plan");let d=null;
+ const preview=()=>{d=null;b.disabled=true;const k=+km.value;
+  if(!(k>=3&&k<=42.2)){info.textContent="Enter a distance from 3 to 42.2 km.";return}
+  if(date.value&&weeksTo(date.value)<1){info.textContent="That date has passed. Pick a later one.";return}
+  d=draftPlan(k,date.value);b.disabled=false;
+  info.textContent=`${d.N} week${d.N==1?"":"s"}, 3 runs a week. Longest run/walk: about ${d.peak} min.`+(d.tight?` This is tight: allow about ${d.need} weeks for ${k} km from where you are. Move the date or pick a shorter distance.`:"")+(k>21.1?" Check with your physio or a doctor before training this far.":"")};
+ km.oninput=preview;date.oninput=preview;
+ b.onclick=()=>{if(!d)return;setPlan(d.plan);sel=null;cache();savePlan();show("today")};
+ c.append(info,b,el("p","mute","Changing the goal starts a new plan from your current level. Your log is kept."));preview();return c}
 const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
 const short=s=>s<60?s+" s":s%60?mmss(s)+" min":s/60+" min";
 const total=p=>600+(p.run+p.walk)*p.reps;
@@ -96,8 +141,8 @@ function segs(p){const a=[{t:"warm",d:300}];for(let i=1;i<=p.reps;i++)a.push({t:
 const NAME={warm:"Warm-up walk",run:"RUN",walk:"WALK",cool:"Cool-down walk"};
 
 let log=[],col=null,custom={run:30,walk:120,min:30},sound="mix",muted=false,sel=null;
-try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound||sound}catch(e){}
-const cache=()=>{try{localStorage.setItem("coach",JSON.stringify({log,custom,sound}))}catch(e){}};
+try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound||sound;if(c.plan&&c.plan.weeks)setPlan(c.plan)}catch(e){}
+const cache=()=>{try{localStorage.setItem("coach",JSON.stringify({log,custom,sound,plan}))}catch(e){}};
 const done=id=>log.some(e=>e.sid===id&&e.full&&!e.repeat);
 const nextS=()=>{let last=-1;S.forEach((s,i)=>{if(done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
@@ -105,7 +150,7 @@ function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true")
 
 function renderToday(){
  const p=sel||nextS(),box=$("today");box.textContent="";
- const c=el("div","card");c.append(el("div","mute",`Week ${p.wk} of 10`),el("h2","",p.name+(done(p.id)?" (done)":"")),el("p","",desc(p)),strip(p),el("p","mute",p.race?"Follow the same 4:1 rhythm and stop the timer when you finish 10 km.":"Includes 5 min warm-up walk and 5 min cool-down walk. Run slowly enough to talk."));
+ const c=el("div","card");c.append(el("div","mute",`Week ${p.wk} of ${weeks.length}`),el("h2","",p.name+(done(p.id)?" (done)":"")),el("p","",desc(p)),strip(p),el("p","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Includes 5 min warm-up walk and 5 min cool-down walk. Run slowly enough to talk."));
  const b=el("button","go","Start session");b.onclick=()=>start(p);c.append(b);box.append(c);
  box.append(el("p","mute","Before: dynamic stretches. After: static stretches."));
  const a=el("label","","Sound"),o=el("select");o.id="snd";[["mix","Beeps with my music (screen stays on)"],["lock","Beeps with screen locked (stops music)"],["off","No sound"]].forEach(([v,x])=>{const q=el("option","",x);q.value=v;o.append(q)});o.value=sound;o.onchange=()=>{sound=o.value;cache();renderToday()};a.append(o);box.append(a);
@@ -115,8 +160,8 @@ function renderToday(){
  const cb=el("button","","Start my intervals");cb.style.cssText="width:100%;margin-top:10px";cb.onclick=()=>start({id:"custom",name:"Own intervals",run:custom.run,walk:custom.walk,reps:Math.max(1,Math.round(custom.min*60/(custom.run+custom.walk)))});
  q.append(g,el("p","mute","Total excludes the warm-up and cool-down."),cb);box.append(q)}
 function renderPlan(){
- const box=$("plan");box.textContent="";
- W.forEach((w,n)=>{const c=el("div","card");c.append(el("h3","",`Week ${n+1}`),el("div","mute",w[5]));
+ const box=$("plan");box.textContent="";box.append(goalCard());
+ weeks.forEach((w,n)=>{const c=el("div","card");c.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));
   S.filter(s=>s.wk==n+1).forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));b.append(x,el("span","",done(s.id)?"✓":"›"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
 function renderLog(){
  const box=$("log");box.textContent="";
@@ -125,7 +170,9 @@ function renderLog(){
  if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
  [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${e.label}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
   const d=el("button","","Delete");d.onclick=()=>{if(d.textContent=="Delete"){d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
-function render(){$("sub").textContent="10 weeks, 3 runs a week. Go in order, on any day.";renderToday();renderPlan();renderLog()}
+function render(){$("h1").textContent=`Road to ${plan.km} km`;
+ const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
+ $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}. `+(left<planLeft?`${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"Go in order, on any day.")):`${weeks.length} weeks, 3 runs a week. Go in order, on any day.`;renderToday();renderPlan();renderLog()}
 function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
 ["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{if(k!="today")sel=null;show(k)});
 
@@ -164,7 +211,7 @@ let result=null;
 function finish(full){
  const r=R;r.stopped=true;clearInterval(r.timer);if(r.audio){r.audio.pause();URL.revokeObjectURL(r.audio.src)}else if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
- result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>2400)||sec>=r.len-300};
+ result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
  R=null;$("live").hidden=true;$("finish").hidden=false;$("km").value="";$("effort").value="OK";$("fsum").textContent=`${result.label}: ${mmss(sec)}, of which ${mmss(result.ran)} running.`;advise()}
 function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
 $("effort").onchange=advise;
@@ -181,7 +228,10 @@ let stop=null,owner=null,waitingSnap=null;
 try{owner=localStorage.getItem("coach-owner")}catch(e){}
 function syncFail(err){$("who").textContent=err&&err.code=="permission-denied"?"This account isn't allowed to sync. Runs stay on this device.":"Couldn't sync. Your change is kept on this device."}
 function push(e){if(!col)return;const {pending,...d}=e;col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
-function listen(){stop=col.onSnapshot(q=>{if(q.metadata.fromCache)return;const remote=q.docs.map(d=>d.data());
+function savePlan(){if(col)col.doc("settings").set({plan}).catch(syncFail)}
+function listen(){stop=col.onSnapshot(q=>{if(q.metadata.fromCache)return;const remote=q.docs.filter(d=>d.id!="settings").map(d=>d.data());
+ const set=q.docs.find(d=>d.id=="settings"),rp=set&&set.data().plan;
+ if(rp&&rp.updated>plan.updated)setPlan(rp);else if(plan.updated&&(!rp||rp.updated<plan.updated))savePlan();
  const have=new Set(remote.map(e=>e.ts)),waiting=log.filter(e=>e.pending&&!have.has(e.ts));log=remote.concat(waiting);waiting.forEach(push);cache();if(!R)render()},syncFail)}
 async function sync(){
  const {firebaseConfig:cfg}=window;if(!cfg||!cfg.apiKey||cfg.apiKey.startsWith("PASTE")){$("who").textContent="Sync isn't set up yet. Runs stay on this device.";return}
@@ -193,11 +243,11 @@ async function sync(){
   U.onAuthStateChanged(auth,user=>{if(stop){stop();stop=null}col=null;
    $("auth").textContent=user?"Sign out":"Sign in";
    if(!user){$("who").textContent="Not signed in. Runs stay on this device.";if(owner){log=log.filter(e=>e.pending);cache();render()}return}
-   if(owner&&owner!==user.uid)log=[];owner=user.uid;try{localStorage.setItem("coach-owner",owner)}catch(e){}cache();
+   if(owner&&owner!==user.uid){log=[];setPlan({id:"",km:10,date:"",weeks:DEF,updated:0})}owner=user.uid;try{localStorage.setItem("coach-owner",owner)}catch(e){}cache();
    $("who").textContent="Syncing as "+user.email;
    const path=["users",user.uid,"log"];
    col={doc:id=>({set:d=>F.setDoc(F.doc(fs,...path,id),d),delete:()=>F.deleteDoc(F.doc(fs,...path,id))}),
-    onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,...path),{includeMetadataChanges:true},q=>next({metadata:q.metadata,docs:q.docs.map(d=>({data:()=>({...d.data(),...(d.metadata.hasPendingWrites?{pending:true}:{})})}))}),err)};
+    onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,...path),{includeMetadataChanges:true},q=>next({metadata:q.metadata,docs:q.docs.map(d=>({id:d.id,data:()=>({...d.data(),...(d.metadata.hasPendingWrites?{pending:true}:{})})}))}),err)};
    listen();render()})
  }catch(e){$("who").textContent="Couldn't load sign-in. Runs stay on this device."}}
 show("today");sync();
