@@ -191,12 +191,14 @@ function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).s
 // sound
 let ctx=null;
 function ctxInit(){try{if(navigator.audioSession)navigator.audioSession.type=sound=="lock"?"playback":"ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
-const TONES={run:[[0,.2,880],[.3,.2,1175],[.6,.45,1568]],walk:[[0,.35,660],[.5,.6,440]],tick:[[0,.1,1000]],end:[[0,.3,784],[.4,.3,988],[.8,.9,1319]]};
+// soft chimes: [start s, length s, Hz]. Sine waves that fade in and out, so nothing starts or stops with a jolt.
+const TONES={run:[[0,.45,523],[.22,.45,659],[.44,.8,784]],walk:[[0,.5,659],[.32,.9,523]],tick:[[0,.18,587]],end:[[0,.5,523],[.3,.5,659],[.6,1.2,784]]};
+const PEAK=k=>k=="tick"?.18:.4,FADE=.04;
 TONES.warm=TONES.walk;TONES.cool=TONES.walk;
-function beep(k){if(!ctx||muted)return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.7,t);g.gain.setValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
+function beep(k){if(!ctx||muted)return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(PEAK(k),t+FADE);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
 function wav(a,len){const R=8000,n=Math.ceil((len+2)*R),b=new ArrayBuffer(44+n),v=new DataView(b),u=new Uint8Array(b,44);u.fill(128);
  const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));str(0,"RIFF");v.setUint32(4,36+n,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);str(36,"data");v.setUint32(40,n,true);
- const put=(T,k)=>TONES[k].forEach(([at,d,f])=>{const s=Math.round((T+at)*R);for(let i=0;i<d*R&&s+i<n;i++)if(s+i>=0)u[s+i]=Math.sin(2*Math.PI*f*i/R)>0?230:26});
+ const put=(T,k)=>TONES[k].forEach(([at,d,f])=>{const s=Math.round((T+at)*R);for(let i=0;i<d*R&&s+i<n;i++)if(s+i>=0){const x=i/R,env=x<FADE?x/FADE:(d-x)/(d-FADE);u[s+i]=Math.max(0,Math.min(255,u[s+i]+Math.round(127*PEAK(k)*env*Math.sin(2*Math.PI*f*x))))}});
  a.forEach((x,i)=>{if(i){put(x.s,x.t);[3,2,1].forEach(k=>put(x.s-k,"tick"))}else put(.1,"walk")});put(len,"end");
  return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
 
