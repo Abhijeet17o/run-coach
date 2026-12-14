@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>10K run walk coach</title>
+<meta name="theme-color" content="#c63d17">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#14201d;--mute:#5c6b67;--line:#d8dfdc;--run:#c63d17;--walk:#0f6b73;--ease:#4d5a78;--d:'Barlow Condensed','Arial Narrow',sans-serif;--b:Barlow,system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f1614;--card:#19221f;--ink:#e9efec;--mute:#9aaaa5;--line:#2c3835}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#0f1614;--card:#19221f;--ink:#e9efec;--mute:#9aaaa5;--line:#2c3835}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 var(--b)}
+main{max-width:520px;margin:0 auto;padding:16px}
+h1,h2,h3{font-family:var(--d);margin:0;line-height:1.1}h1{font-size:32px}h2{font-size:24px}h3{font-size:20px}
+.mute{color:var(--mute);font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
+.go{background:var(--run);border-color:var(--run);color:#fff;font:700 24px var(--d);width:100%;min-height:58px}
+nav{display:flex;gap:6px;margin:14px 0}nav button{flex:1}nav button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.strip{display:flex;height:22px;border-radius:5px;overflow:hidden;margin:12px 0}.strip i{display:block}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px;width:100%;min-width:0}
+label{display:block;font-size:14px;color:var(--mute);margin-top:10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.sess{width:100%;text-align:left;margin-top:8px;display:flex;justify-content:space-between;gap:8px}.done{opacity:.6}
+</style>
+</head>
+<body>
+<main>
+<h1>Road to 10K</h1>
+<div class="mute" id="sub"></div>
+<div class="row" style="margin-top:10px"><span class="mute" id="who">Not signed in. Runs stay on this device.</span><button id="auth" disabled>Sign in</button></div>
+<nav role="tablist"><button id="t-today">Next run</button><button id="t-plan">Plan</button><button id="t-log">Log</button></nav>
+<section id="today"></section>
+<section id="plan" hidden></section>
+<section id="log" hidden></section>
+</main>
+
+<style>
+#live{position:fixed;inset:0;z-index:9;color:#fff;background:var(--walk);display:flex;flex-direction:column;padding:20px;text-align:center;overflow:auto}
+#live[hidden]{display:none}#live.run{background:var(--run)}#live.warm,#live.cool{background:var(--ease)}
+#phase{font:700 56px/1 var(--d);margin-top:auto}
+#count{font:700 min(40vw,190px)/1 var(--d);font-variant-numeric:tabular-nums}
+#next{font-size:20px}
+#bar{height:10px;background:#ffffff40;border-radius:5px;margin:22px 0 8px;overflow:hidden}#bar i{display:block;height:100%;background:#fff;width:0}
+#totals{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+#ctl{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:auto;padding-top:20px}
+#live button{background:#ffffff22;border-color:#ffffff66;color:#fff;min-height:60px;font-weight:600}
+#live #pause{background:#fff;color:#14201d}
+#note{font-size:14px;margin-top:10px;min-height:20px}
+</style>
+<div id="live" hidden role="dialog" aria-label="Session timer">
+<div class="row"><span id="lname"></span><span id="rep"></span></div>
+<div id="phase" aria-live="assertive"></div><div id="count"></div><div id="next"></div>
+<button id="mute" style="align-self:center;margin-top:16px;min-width:200px"></button>
+<div id="bar"><i></i></div><div id="totals"><span id="el"></span><span id="left"></span></div>
+<div id="ctl"><button id="skip">Skip</button><button id="pause">Pause</button><button id="end">End</button></div>
+<div id="note"></div>
+</div>
+
+<style>
+#finish{position:fixed;inset:0;z-index:10;background:var(--bg);padding:20px;overflow:auto}#finish[hidden]{display:none}#finish>div{max-width:480px;margin:0 auto}
+</style>
+<div id="finish" hidden><div>
+<h2>Save this run</h2><p class="mute" id="fsum"></p>
+<label for="effort">How did it feel?</label><select id="effort"><option>Easy</option><option selected>OK</option><option>Hard</option><option>Pain (something hurt)</option></select>
+<label for="km">Distance in km (from Strava, optional)</label><input id="km" type="number" step="0.01" min="0" inputmode="decimal">
+<p id="advice" class="mute"></p>
+<button class="go" id="save">Save run</button><button id="discard" style="width:100%;margin-top:8px">Don't save</button>
+</div></div>
+
+<script src="firebase-config.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+// run seconds, walk seconds, reps for sessions A, B and long
+const W=[
+ [30,120,12,12,12,"Start gently"],
+ [45,105,12,12,12,"A little more running"],
+ [60,90,12,12,14,"One minute runs"],
+ [60,90,10,10,12,"Easier week to recover"],
+ [90,90,10,11,14,"Run and walk in equal parts"],
+ [120,60,11,12,17,"Running now outweighs walking"],
+ [180,60,9,9,14,"Three minute runs"],
+ [180,60,8,8,10,"Easier week to recover"],
+ [240,60,8,8,13,"Biggest week"],
+ [240,60,6,5,20,"Race week"]];
+const S=[];W.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=i==9&&j==2;S.push({id:`w${i+1}-${k}`,wk:i+1,name:race?"Race day: 10 km":j==2?"Long session":"Session "+k,run:w[0],walk:w[1],reps:w[2+j],race})}));
+const mmss=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")};
+const short=s=>s<60?s+" s":s%60?mmss(s)+" min":s/60+" min";
+const total=p=>600+(p.run+p.walk)*p.reps;
+const desc=p=>`${short(p.run)} run, ${short(p.walk)} walk × ${p.reps} · ${Math.round(total(p)/60)} min`;
+function segs(p){const a=[{t:"warm",d:300}];for(let i=1;i<=p.reps;i++)a.push({t:"run",d:p.run,i},{t:"walk",d:p.walk,i});a.push({t:"cool",d:300});let s=0;a.forEach(x=>{x.s=s;s+=x.d});return a}
+const NAME={warm:"Warm-up walk",run:"RUN",walk:"WALK",cool:"Cool-down walk"};
+
+let log=[],col=null,custom={run:30,walk:120,min:30},sound="mix",muted=false,sel=null;
+try{const c=JSON.parse(localStorage.getItem("coach")||"{}");log=c.log||[];custom=c.custom||custom;sound=c.sound||sound}catch(e){}
+const cache=()=>{try{localStorage.setItem("coach",JSON.stringify({log,custom,sound}))}catch(e){}};
+const done=id=>log.some(e=>e.sid===id&&e.full&&!e.repeat);
+const nextS=()=>{let last=-1;S.forEach((s,i)=>{if(done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true");segs(p).forEach(x=>{const i=el("i");i.style.flex=x.d;i.style.background=`var(--${x.t=="run"?"run":x.t=="walk"?"walk":"ease"})`;d.append(i)});return d}
+
+function renderToday(){
+ const p=sel||nextS(),box=$("today");box.textContent="";
+ const c=el("div","card");c.append(el("div","mute",`Week ${p.wk} of 10`),el("h2","",p.name+(done(p.id)?" (done)":"")),el("p","",desc(p)),strip(p),el("p","mute",p.race?"Follow the same 4:1 rhythm and stop the timer when you finish 10 km.":"Includes 5 min warm-up walk and 5 min cool-down walk. Run slowly enough to talk."));
+ const b=el("button","go","Start session");b.onclick=()=>start(p);c.append(b);box.append(c);
+ box.append(el("p","mute","Before: dynamic stretches. After: static stretches."));
+ const a=el("label","","Sound"),o=el("select");o.id="snd";[["mix","Beeps with my music (screen stays on)"],["lock","Beeps with screen locked (stops music)"],["off","No sound"]].forEach(([v,x])=>{const q=el("option","",x);q.value=v;o.append(q)});o.value=sound;o.onchange=()=>{sound=o.value;cache();renderToday()};a.append(o);box.append(a);
+ const t=el("button","","Test the run and walk beeps");t.style.margin="10px 0 16px";t.disabled=sound=="off";t.onclick=()=>{muted=false;ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};box.append(t);
+ const q=el("div","card");q.append(el("h3","","Your own intervals"));const g=el("div","grid");
+ [["run","Run (sec)"],["walk","Walk (sec)"],["min","Total (min)"]].forEach(([k,l])=>{const w=el("label","",l),i=el("input");i.type="number";i.min=k=="min"?5:10;i.id="c-"+k;i.value=custom[k];i.onchange=()=>{custom[k]=Math.min(k=="min"?120:900,Math.max(+i.min,Math.round(+i.value)||+i.min));i.value=custom[k];cache()};w.append(i);g.append(w)});
+ const cb=el("button","","Start my intervals");cb.style.cssText="width:100%;margin-top:10px";cb.onclick=()=>start({id:"custom",name:"Own intervals",run:custom.run,walk:custom.walk,reps:Math.max(1,Math.round(custom.min*60/(custom.run+custom.walk)))});
+ q.append(g,el("p","mute","Total excludes the warm-up and cool-down."),cb);box.append(q)}
+function renderPlan(){
+ const box=$("plan");box.textContent="";
+ W.forEach((w,n)=>{const c=el("div","card");c.append(el("h3","",`Week ${n+1}`),el("div","mute",w[5]));
+  S.filter(s=>s.wk==n+1).forEach(s=>{const b=el("button","sess"+(done(s.id)?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));b.append(x,el("span","",done(s.id)?"✓":"›"));b.onclick=()=>{sel=s;show("today")};c.append(b)});box.append(c)})}
+function renderLog(){
+ const box=$("log");box.textContent="";
+ const mins=log.reduce((a,e)=>a+e.sec,0)/60,km=log.reduce((a,e)=>a+(e.km||0),0);
+ const c=el("div","card");c.append(el("h2","",`${log.length} run${log.length==1?"":"s"} · ${Math.round(mins)} min · ${km.toFixed(1)} km`));box.append(c);
+ if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
+ [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${e.label}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
+  const d=el("button","","Delete");d.onclick=()=>{if(d.textContent=="Delete"){d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
+function render(){$("sub").textContent="10 weeks, 3 runs a week. Go in order, on any day.";renderToday();renderPlan();renderLog()}
+function show(v){["today","plan","log"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
+["today","plan","log"].forEach(k=>$("t-"+k).onclick=()=>{if(k!="today")sel=null;show(k)});
+
+// sound
+let ctx=null;
+function ctxInit(){try{if(navigator.audioSession)navigator.audioSession.type=sound=="lock"?"playback":"ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
+const TONES={run:[[0,.2,880],[.3,.2,1175],[.6,.45,1568]],walk:[[0,.35,660],[.5,.6,440]],tick:[[0,.1,1000]],end:[[0,.3,784],[.4,.3,988],[.8,.9,1319]]};
+TONES.warm=TONES.walk;TONES.cool=TONES.walk;
+function beep(k){if(!ctx||muted)return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="square";o.frequency.value=f;g.gain.setValueAtTime(.7,t);g.gain.setValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
+function wav(a,len){const R=8000,n=Math.ceil((len+2)*R),b=new ArrayBuffer(44+n),v=new DataView(b),u=new Uint8Array(b,44);u.fill(128);
+ const str=(o,s)=>[...s].forEach((c,i)=>v.setUint8(o+i,c.charCodeAt(0)));str(0,"RIFF");v.setUint32(4,36+n,true);str(8,"WAVEfmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,R,true);v.setUint32(28,R,true);v.setUint16(32,1,true);v.setUint16(34,8,true);str(36,"data");v.setUint32(40,n,true);
+ const put=(T,k)=>TONES[k].forEach(([at,d,f])=>{const s=Math.round((T+at)*R);for(let i=0;i<d*R&&s+i<n;i++)if(s+i>=0)u[s+i]=Math.sin(2*Math.PI*f*i/R)>0?230:26});
+ a.forEach((x,i)=>{if(i){put(x.s,x.t);[3,2,1].forEach(k=>put(x.s-k,"tick"))}else put(.1,"walk")});put(len,"end");
+ return URL.createObjectURL(new Blob([b],{type:"audio/wav"}))}
+
+// timer
+let R=null,lock=null;
+async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
+function note(){if(!R)return;$("mute").textContent=muted?"🔇 Sound off · tap for on":"🔊 Sound on · tap for off";$("mute").setAttribute("aria-pressed",!muted);$("note").textContent=R.audio?"You can lock the screen. Check this once before relying on it, and keep the volume up.":lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
+const now=()=>R.audio?R.audio.currentTime:(R.paused?R.at:(Date.now()-R.t0)/1000);
+function start(p){
+ muted=sound=="off";ctxInit();const a=segs(p),len=total(p);R={p,a,len,i:-1,paused:false,t0:Date.now(),at:0,audio:null,ran:0,last:0,tick:0};
+ if(sound=="lock"){try{const au=new Audio(wav(a,len));R.audio=au;const me=R;au.onpause=()=>{if(R===me&&!au.ended&&!me.stopped)setPaused(true,true)};au.onplay=()=>{if(R===me)setPaused(false,true)};
+   au.play().catch(()=>{if(R!==me)return;me.audio=null;me.t0=Date.now();note()})}catch(e){R.audio=null}}
+ $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;$("pause").textContent="Pause";wake();R.timer=setInterval(frame,200);frame()}
+function setPaused(v,fromAudio){if(!R||R.paused===v)return;if(!R.audio){if(v){R.at=now()}else R.t0=Date.now()-R.at*1000}R.paused=v;if(R.audio&&!fromAudio)v?R.audio.pause():R.audio.play().catch(()=>{});$("pause").textContent=v?"Resume":"Pause"}
+function frame(){
+ if(!R)return;if(!R.audio&&ctx&&ctx.state!="running"&&!muted)ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
+ if(dt>0){R.a.forEach(x=>{if(x.t=="run")R.ran+=Math.max(0,Math.min(t,x.s+x.d)-Math.max(R.last,x.s))});R.last=t}
+ if(t>=R.len-.05||(R.audio&&R.audio.ended))return finish(true);
+ let i=R.a.findIndex(x=>t<x.s+x.d);const x=R.a[i],rem=Math.ceil(x.s+x.d-t);
+ if(i!==R.i){if(R.i>=0&&!R.audio)beep(x.t);if(R.i>=0&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
+ else if(!R.audio&&!R.paused&&rem<=3&&rem!==R.tick)beep("tick");
+ R.tick=rem;$("count").textContent=mmss(rem);$("el").textContent=mmss(t)+" done";$("left").textContent=mmss(R.len-t)+" left";$("bar").firstChild.style.width=t/R.len*100+"%"}
+let result=null;
+function finish(full){
+ const r=R;r.stopped=true;clearInterval(r.timer);if(r.audio){r.audio.pause();URL.revokeObjectURL(r.audio.src)}else if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
+ const sec=Math.round(full?r.len:r.last);
+ result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>2400)||sec>=r.len-300};
+ R=null;$("live").hidden=true;$("finish").hidden=false;$("km").value="";$("effort").value="OK";$("fsum").textContent=`${result.label}: ${mmss(sec)}, of which ${mmss(result.ran)} running.`;advise()}
+function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
+$("effort").onchange=advise;
+$("mute").onclick=()=>{muted=!muted;if(!muted){ctxInit();if(!R.audio)beep("tick")}if(R.audio)R.audio.muted=muted;note()};
+$("pause").onclick=()=>setPaused(!R.paused);
+$("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.audio)R.audio.currentTime=to;else if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
+$("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){b.textContent="Tap again";setTimeout(()=>b.textContent="End",2500);return}b.textContent="End";finish(false)};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&R){wake();if(ctx)ctx.resume();frame()}});
+$("save").onclick=()=>{const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
+$("discard").onclick=()=>{$("finish").hidden=true};
+
+// saving across devices: Firebase sign-in, one private folder per person
+let stop=null,owner=null,waitingSnap=null;
+try{owner=localStorage.getItem("coach-owner")}catch(e){}
+function syncFail(err){$("who").textContent=err&&err.code=="permission-denied"?"This account isn't allowed to sync. Runs stay on this device.":"Couldn't sync. Your change is kept on this device."}
+function push(e){if(!col)return;const {pending,...d}=e;col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
+function listen(){stop=col.onSnapshot(q=>{if(q.metadata.fromCache)return;const remote=q.docs.map(d=>d.data());
+ const have=new Set(remote.map(e=>e.ts)),waiting=log.filter(e=>e.pending&&!have.has(e.ts));log=remote.concat(waiting);waiting.forEach(push);cache();if(!R)render()},syncFail)}
+async function sync(){
+ const {firebaseConfig:cfg}=window;if(!cfg||!cfg.apiKey||cfg.apiKey.startsWith("PASTE")){$("who").textContent="Sync isn't set up yet. Runs stay on this device.";return}
+ try{const base="https://www.gstatic.com/firebasejs/10.12.2/firebase-";
+  const [A,U,F]=await Promise.all(["app","auth","firestore"].map(n=>import(base+n+".js")));
+  const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.getFirestore(app);
+  $("auth").disabled=false;
+  $("auth").onclick=()=>auth.currentUser?U.signOut(auth):U.signInWithPopup(auth,new U.GoogleAuthProvider()).catch(e=>{$("who").textContent="Sign-in didn't finish ("+e.code+")."});
+  U.onAuthStateChanged(auth,user=>{if(stop){stop();stop=null}col=null;
+   $("auth").textContent=user?"Sign out":"Sign in";
+   if(!user){$("who").textContent="Not signed in. Runs stay on this device.";if(owner){log=log.filter(e=>e.pending);cache();render()}return}
+   if(owner&&owner!==user.uid)log=[];owner=user.uid;try{localStorage.setItem("coach-owner",owner)}catch(e){}cache();
+   $("who").textContent="Syncing as "+user.email;
+   const path=["users",user.uid,"log"];
+   col={doc:id=>({set:d=>F.setDoc(F.doc(fs,...path,id),d),delete:()=>F.deleteDoc(F.doc(fs,...path,id))}),
+    onSnapshot:(next,err)=>F.onSnapshot(F.collection(fs,...path),{includeMetadataChanges:true},q=>next({metadata:q.metadata,docs:q.docs.map(d=>({data:()=>({...d.data(),...(d.metadata.hasPendingWrites?{pending:true}:{})})}))}),err)};
+   listen();render()})
+ }catch(e){$("who").textContent="Couldn't load sign-in. Runs stay on this device."}}
+show("today");sync();
+</script>
+</body>
+</html>
