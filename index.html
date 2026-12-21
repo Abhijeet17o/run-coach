@@ -79,7 +79,7 @@ summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-
 <section id="log" hidden></section>
 <section id="set" hidden>
 <div class="card"><h3>Account</h3><p class="mute" id="who">Not signed in. Runs stay on this device.</p><button id="auth" class="wide" disabled>Sign in</button></div>
-<div class="card"><h3>Sound</h3><p class="mute">Beeps play with or without music. Keep the screen on during a session.</p><div class="row"><button id="snd2" style="flex:1"></button><button id="test" style="flex:1">Test the beeps</button></div></div>
+<div class="card"><h3>Sound</h3><p class="mute" id="sndhelp">Beeps play with or without music. Keep the screen on during a session.</p><div class="row"><button id="snd2" style="flex:1"></button><button id="test" style="flex:1">Test the beeps</button></div></div>
 <div class="card" id="install"><h3>Use it like an app</h3><p class="mute" id="how"></p><button id="add" class="wide" hidden>Add to home screen</button></div>
 </section>
 </main>
@@ -110,6 +110,8 @@ summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-
 #finish{position:fixed;inset:0;z-index:10;background:var(--bg);padding:calc(24px + var(--st)) 20px calc(20px + var(--sb));overflow:auto}#finish>div{max-width:480px;margin:0 auto}
 .feel{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}.feel button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
 </style>
+<div id="appin" hidden><div><h2>Sign in to Run coach</h2><p class="mute" id="appmsg">Sign in with Google here, then go back to the app.</p><button class="go" id="appgo">Sign in with Google</button><a class="go" id="appback" href="#" hidden>Open Run coach</a></div></div>
+<style>#appin{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;align-items:center;padding:24px}#appin>div{max-width:420px;margin:0 auto;width:100%}#appin p{margin:10px 0 20px}#appback{display:flex;align-items:center;justify-content:center;text-decoration:none}#appback[hidden]{display:none}</style>
 <div id="live" hidden role="dialog" aria-label="Session timer">
 <div class="row"><span id="lname"></span><span id="rep"></span></div>
 <div id="face"><svg id="track" viewBox="0 0 300 420" aria-hidden="true"><path class="bed" d="M150 16A134 134 0 0 1 284 150V270A134 134 0 0 1 16 270V150A134 134 0 0 1 150 16Z"/><path class="edge" d="M150 16A134 134 0 0 1 284 150V270A134 134 0 0 1 16 270V150A134 134 0 0 1 150 16Z" transform="translate(150 210) scale(1.075 1.052) translate(-150 -210)"/><path class="edge" d="M150 16A134 134 0 0 1 284 150V270A134 134 0 0 1 16 270V150A134 134 0 0 1 150 16Z" transform="translate(150 210) scale(.9 .93) translate(-150 -210)"/><path id="trail" pathLength="100" d="M150 16A134 134 0 0 1 284 150V270A134 134 0 0 1 16 270V150A134 134 0 0 1 150 16Z"/><circle id="runner" cx="150" cy="16" r="13"/></svg><div id="infield"><div id="phase" aria-live="assertive"></div><div id="count"></div><div id="next"></div></div></div>
@@ -130,6 +132,9 @@ summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-
 <script src="firebase-config.js"></script>
 <script>
 const $=id=>document.getElementById(id);
+// inside the Android app this is the background timer; on the web it is null
+const NATIVE=(()=>{try{return window.Capacitor&&Capacitor.isNativePlatform()&&Capacitor.Plugins.Coach||null}catch(e){return null}})();
+const SITE="https://abhijeet17o.github.io/run-coach/";
 // run seconds, walk seconds, reps for sessions A, B and long
 const W=[
  [30,120,12,12,12,"Start gently"],
@@ -218,7 +223,7 @@ function icon(n){const e=el("span","ic");e.innerHTML=`<svg viewBox="0 0 24 24" a
 function setLabel(b,n,text){const i=icon(n);i.classList.add("gap");b.replaceChildren(i,document.createTextNode(text))}
 // one sound setting, shared by the home screen and the timer
 const soundOn=()=>sound=="on";
-function toggleSound(){sound=soundOn()?"off":"on";cache();if(soundOn()){ctxInit();beep("tick")}note();renderSound()}
+function toggleSound(){sound=soundOn()?"off":"on";cache();if(soundOn()){ctxInit();beep("tick")}if(R)nsync();note();renderSound()}
 function renderSound(){const n=soundOn()?"on":"off",t=soundOn()?"Sound on":"Sound off",h=$("snd");h.replaceChildren(icon(n));h.setAttribute("aria-label",t);h.setAttribute("aria-pressed",soundOn());setLabel($("snd2"),n,t);$("snd2").setAttribute("aria-pressed",soundOn());$("test").disabled=!soundOn()}
 function strip(p){const d=el("div","strip");d.setAttribute("aria-hidden","true");segs(p).forEach(x=>{const i=el("i");i.style.flex=x.d;i.style.background=`var(--${x.t=="run"?"run":x.t=="walk"?"walk":"ease"})`;d.append(i)});return d}
 
@@ -264,12 +269,12 @@ function show(v){["today","plan","log","set"].forEach(k=>{$(k).hidden=k!=v;$("t-
 
 // sound
 let ctx=null;
-function ctxInit(){try{if(navigator.audioSession)navigator.audioSession.type="ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
+function ctxInit(){if(NATIVE)return;try{if(navigator.audioSession)navigator.audioSession.type="ambient";ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume()}catch(e){}}
 // soft chimes: [start s, length s, Hz]. Sine waves that fade in and out, so nothing starts or stops with a jolt.
 const TONES={run:[[0,.45,523],[.22,.45,659],[.44,.8,784]],walk:[[0,.5,659],[.32,.9,523]],tick:[[0,.18,587]],end:[[0,.5,523],[.3,.5,659],[.6,1.2,784]]};
 const PEAK=k=>k=="tick"?.18:.4,FADE=.04;
 TONES.warm=TONES.walk;TONES.cool=TONES.walk;
-function beep(k){if(!ctx||!soundOn())return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(PEAK(k),t+FADE);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
+function beep(k,auto){if(NATIVE){if(!auto&&soundOn())NATIVE.play({kind:k}).catch(()=>{});return}if(!ctx||!soundOn())return;TONES[k].forEach(([at,d,f])=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+at;o.type="sine";o.frequency.value=f;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(PEAK(k),t+FADE);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g).connect(ctx.destination);o.start(t);o.stop(t+d)})}
 
 // timer
 let R=null,lock=null,closing=false,needTap=false;
@@ -279,34 +284,49 @@ function persist(){if(R&&!closing&&!R.stopped)keep({p:R.p,at:Math.min(now(),R.le
 const phaseIcon=c=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="${c}"/><circle cx="32" cy="32" r="14" fill="#fff"/></svg>`);
 const baseTheme=()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
 function tab(phase){$("tc").content=phase?(phase=="run"?"#e85400":phase=="walk"?"#0e5a6b":"#2f3846"):baseTheme();$("fav").href=phase?phaseIcon(phase=="run"?"#e85400":phase=="walk"?"#0e5a6b":"#2f3846"):"icon.svg";if(!phase)document.title=TITLE}
-async function wake(){try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
-function note(){if(!R)return;if(needTap&&soundOn()){setLabel($("mute"),"on","Tap the screen for sound");$("note").textContent="Your timer kept counting while the page was closed.";return}setLabel($("mute"),soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");$("mute").setAttribute("aria-pressed",soundOn());$("note").textContent=lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
+async function wake(){if(NATIVE){note();return}try{lock=await navigator.wakeLock.request("screen")}catch(e){lock=null}note()}
+function note(){if(!R)return;if(needTap&&soundOn()){setLabel($("mute"),"on","Tap the screen for sound");$("note").textContent="Your timer kept counting while the page was closed.";return}setLabel($("mute"),soundOn()?"on":"off",soundOn()?"Sound on":"Sound off");$("mute").setAttribute("aria-pressed",soundOn());$("note").textContent=NATIVE?"Runs in the background. You can lock the screen or switch apps.":lock?"Screen will stay on. Keep this page open.":"Keep the screen on and this page open, or cues will stop."}
 const now=()=>R.paused?R.at:(Date.now()-R.t0)/1000;
+// the Android service keeps its own copy of the timeline, so it can beep with the screen off
+let lastN=0;
+function nsync(){if(!NATIVE||!R||R.stopped)return;lastN=Date.now();
+ const cues=[];R.a.forEach((x,i)=>{if(i){cues.push([x.s,x.t]);[3,2,1].forEach(k=>cues.push([x.s-k,"tick"]))}});[3,2,1].forEach(k=>cues.push([R.len-k,"tick"]));cues.push([R.len,"end"]);cues.sort((a,b)=>a[0]-b[0]);
+ const phases=R.a.map((x,i)=>{const n=R.a[i+1];return[x.s,x.s+x.d,x.t=="run"?"Run":x.t=="walk"?"Walk":NAME[x.t],x.i?`Round ${x.i} of ${R.p.reps}`:"",n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part"]});
+ NATIVE.set({at:now(),paused:R.paused,len:R.len,sound:soundOn(),cues,phases}).catch(()=>{})}
+// Pause or End pressed in the notification while the page was asleep
+function applyNative(st){if(!NATIVE||!R||R.stopped||!st)return;
+ if(st.stopped){NATIVE.ack();R.paused=true;R.at=st.at;frame();if(R&&!R.stopped)finish(false);return}
+ if(!st.active)return;
+ if(st.paused!==R.paused){R.at=st.at;R.paused=st.paused;if(!st.paused)R.t0=Date.now()-st.at*1000;pauseLabel();persist()}
+ else if(!R.paused&&Math.abs(now()-st.at)>1.5)R.t0=Date.now()-st.at*1000}
+function npoll(){if(NATIVE&&R&&!R.stopped&&Date.now()-lastN>1500)NATIVE.state().then(applyNative).catch(()=>{})}
+if(NATIVE)setInterval(npoll,1500);
 const pauseLabel=()=>setLabel($("pause"),R.paused?"play":"pause",R.paused?"Resume":"Pause");
 function start(p,old){
- const a=segs(p),len=total(p);needTap=!!old;
+ const a=segs(p),len=total(p);needTap=!!old&&!NATIVE;
  const at=old?Math.min(len,old.at+(old.paused?0:Math.max(0,(Date.now()-old.saved)/1000))):0;
  R={p,a,len,i:-1,paused:!!(old&&old.paused),t0:Date.now()-at*1000,at,ran:old?old.ran:0,last:old?old.at:0,tick:0};
  $("live").hidden=false;$("lname").textContent=p.wk?`Week ${p.wk} · ${p.name}`:p.name;pauseLabel();setLabel($("skip"),"skip","Skip");setLabel($("end"),"stop","End");
  if(!history.state?.live)history.pushState({live:1},"");
  if(!old)ctxInit();
- wake();R.timer=setInterval(frame,200);frame()}
+ wake();R.timer=setInterval(frame,200);frame();
+ if(NATIVE){if(old)NATIVE.state().then(st=>{applyNative(st);nsync()}).catch(nsync);else nsync()}}
 $("live").addEventListener("click",e=>{if(!needTap||!R)return;const own=soundOn()&&e.target.closest("#mute");needTap=false;ctxInit();wake();note();if(own)e.stopPropagation()},true);
-function setPaused(v){if(!R||R.paused===v)return;if(v)R.at=now();else R.t0=Date.now()-R.at*1000;R.paused=v;pauseLabel();persist()}
+function setPaused(v){if(!R||R.paused===v)return;if(v)R.at=now();else R.t0=Date.now()-R.at*1000;R.paused=v;pauseLabel();persist();nsync()}
 function frame(){
  if(!R)return;if(ctx&&ctx.state!="running"&&soundOn())ctx.resume().catch(()=>{});const t=Math.min(now(),R.len),dt=t-R.last;
  if(dt>0){R.a.forEach(x=>{if(x.t=="run")R.ran+=Math.max(0,Math.min(t,x.s+x.d)-Math.max(R.last,x.s))});R.last=t}
  if(t>=R.len-.05)return finish(true);
  let i=R.a.findIndex(x=>t<x.s+x.d);const x=R.a[i],rem=Math.ceil(x.s+x.d-t);
- if(i!==R.i){if(R.i>=0)beep(x.t);if(R.i>=0&&soundOn()&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
- else if(!R.paused&&rem<=3&&rem!==R.tick)beep("tick");
+ if(i!==R.i){if(R.i>=0)beep(x.t,1);if(R.i>=0&&!NATIVE&&soundOn()&&navigator.vibrate)navigator.vibrate(x.t=="run"?[300,100,300,100,300]:700);R.i=i;$("live").className=x.t;$("phase").textContent=NAME[x.t];const n=R.a[i+1];$("next").textContent=n?`Next: ${NAME[n.t].toLowerCase()} ${short(n.d)}`:"Last part";$("rep").textContent=x.i?`Round ${x.i} of ${R.p.reps}`:""}
+ else if(!R.paused&&rem<=3&&rem!==R.tick)beep("tick",1);
  R.tick=rem;$("count").textContent=mmss(rem);lap(Math.min(1,Math.max(0,(t-x.s)/x.d)));$("el").textContent=mmss(t)+" done";$("left").textContent=mmss(R.len-t)+" left";$("bar").firstChild.style.width=t/R.len*100+"%";
  const label=`${x.t=="run"?"RUN":"WALK"} ${mmss(rem)}`;if(document.title!==label){document.title=label;persist()}
  if($("fav").dataset.t!==x.t){$("fav").dataset.t=x.t;tab(x.t)}}
 function lap(f){const path=$("trail"),dot=path.getPointAtLength(f*path.getTotalLength());path.style.strokeDasharray=`${f*100} 100`;path.style.opacity=f>.005?1:0;$("runner").setAttribute("cx",dot.x);$("runner").setAttribute("cy",dot.y)}
 let result=null;
 function finish(full){
- const r=R;r.stopped=true;clearInterval(r.timer);if(full)beep("end");if(lock){lock.release().catch(()=>{});lock=null}
+ const r=R;r.stopped=true;clearInterval(r.timer);if(full)beep("end",1);if(NATIVE){NATIVE.stop().catch(()=>{});NATIVE.ack().catch(()=>{})}if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
  result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
  keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();if(history.state?.live)history.back();showFinish()}
@@ -320,16 +340,20 @@ function pickEffort(v){$("effort").value=v;[...$("feel").children].forEach(b=>b.
 FEEL.forEach(([v,t])=>{const b=el("button","",t);b.dataset.v=v;b.onclick=()=>pickEffort(v);$("feel").append(b)});
 $("mute").onclick=toggleSound;
 $("pause").onclick=()=>setPaused(!R.paused);
-$("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame()};
+$("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame();nsync()};
 $("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){setLabel(b,"stop","Tap again");setTimeout(()=>setLabel(b,"stop","End"),2500);return}setLabel(b,"stop","End");finish(false)};
 // the phone's back button must not leave a running session
 addEventListener("popstate",()=>{if(R)history.pushState({live:1},"")});
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"&&R){wake();if(ctx)ctx.resume();frame()}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"){if(NATIVE){lastN=0;npoll();takeLink()}if(R){wake();if(ctx)ctx.resume();frame()}}});
 $("save").onclick=()=>{keep();const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
 $("discard").onclick=()=>{keep();$("finish").hidden=true};
 
 // saving across devices: Firebase sign-in, one private folder per person
-let stop=null,owner=null,waitingSnap=null;
+let stop=null,owner=null,waitingSnap=null,nativeSignIn=null,signInLink="";
+const APPIN=!NATIVE&&new URLSearchParams(location.search).get("app")=="1";
+function takeLink(){if(!NATIVE)return;NATIVE.takeLink().then(r=>{if(r&&r.url){signInLink=r.url}useLink()}).catch(()=>{})}
+function useLink(){if(!signInLink||!nativeSignIn)return;const t=new URLSearchParams(signInLink.split("?")[1]||"").get("t");signInLink="";if(t)nativeSignIn(t)}
+function openSignIn(){NATIVE.openUrl({url:SITE+"?app=1"}).catch(()=>{});let n=0;const iv=setInterval(()=>{takeLink();if(++n>90)clearInterval(iv)},1000)}
 try{owner=localStorage.getItem("coach-owner")}catch(e){}
 function syncFail(err){$("who").textContent=err&&err.code=="permission-denied"?"This account isn't allowed to sync. Runs stay on this device.":"Couldn't sync. Your change is kept on this device."}
 function push(e){if(!col)return;const {pending,...d}=e;col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
@@ -344,7 +368,12 @@ async function sync(){
   const [A,U,F]=await Promise.all(["app","auth","firestore"].map(n=>import(base+n+".js")));
   const app=A.initializeApp(cfg),auth=U.getAuth(app),fs=F.getFirestore(app);
   $("auth").disabled=false;
-  $("auth").onclick=()=>auth.currentUser?U.signOut(auth):U.signInWithPopup(auth,new U.GoogleAuthProvider()).catch(e=>{$("who").textContent="Sign-in didn't finish ("+e.code+")."});
+  nativeSignIn=t=>U.signInWithCredential(auth,U.GoogleAuthProvider.credential(t)).catch(e=>{$("who").textContent="Sign-in didn't finish ("+e.code+")."});
+  const popup=()=>U.signInWithPopup(auth,new U.GoogleAuthProvider());
+  $("auth").onclick=()=>auth.currentUser?U.signOut(auth):NATIVE?openSignIn():popup().catch(e=>{$("who").textContent="Sign-in didn't finish ("+e.code+")."});
+  if(APPIN){$("appgo").disabled=false;$("appgo").onclick=()=>popup().then(r=>{const c=U.GoogleAuthProvider.credentialFromResult(r);if(!c||!c.idToken)throw{code:"no-token"};
+    const url="runcoach://auth?t="+encodeURIComponent(c.idToken);$("appgo").hidden=true;$("appmsg").textContent="Signed in. Tap the button to go back to the app.";$("appback").href=url;$("appback").hidden=false;location.href=url}).catch(e=>{$("appmsg").textContent="Sign-in didn't finish ("+(e.code||"error")+"). Try again."})}
+  takeLink();
   U.onAuthStateChanged(auth,user=>{if(stop){stop();stop=null}col=null;
    $("auth").textContent=user?"Sign out":"Sign in";
    if(!user){$("who").textContent="Not signed in. Runs stay on this device.";if(owner){log=log.filter(e=>e.pending);cache();render()}return}
@@ -360,12 +389,13 @@ $("test").onclick=()=>{ctxInit();beep("run");setTimeout(()=>beep("walk"),1600)};
 document.querySelectorAll("#tabs [data-icon]").forEach(b=>setLabel(b,b.dataset.icon,b.textContent));
 new MutationObserver(()=>$("t-set").classList.toggle("warn",!$("who").textContent.startsWith("Syncing"))).observe($("who"),{childList:true,characterData:true,subtree:true});
 let install=null;const standalone=matchMedia("(display-mode: standalone)").matches||navigator.standalone;
-$("install").hidden=standalone;
+$("install").hidden=standalone||!!NATIVE;if(NATIVE)$("sndhelp").textContent="Beeps play over your music, and keep going with the screen locked or another app open. Your music turns down for a moment.";
 $("how").textContent=/iPhone|iPad/.test(navigator.userAgent)?"In Safari, tap the Share button, then Add to Home Screen. It opens full screen, without the browser bars.":"Open your browser menu and choose Add to Home screen or Install app. It opens full screen, without the browser bars.";
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();install=e;$("add").hidden=false});
 $("add").onclick=async()=>{if(!install)return;await install.prompt();install=null;$("add").hidden=true};
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator&&!NATIVE)navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("tc").content=baseTheme();
+if(APPIN){$("appin").hidden=false;$("appgo").disabled=true}
 show("today");restore();sync();
 </script>
 </body>
