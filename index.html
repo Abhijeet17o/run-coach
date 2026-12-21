@@ -29,6 +29,7 @@ button:active:not(:disabled){transform:scale(.97)}button:disabled{opacity:.5}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--walk);outline-offset:2px}
 .go{background:var(--run);border-color:var(--run);color:#fff;font:700 26px var(--d);width:100%;min-height:64px;border-radius:18px}
 .wide{width:100%;margin-top:10px}
+.hold{background:var(--card);color:var(--ink,inherit);border:1px solid var(--line)}.hold.on{border-color:var(--orange);color:var(--run)}
 header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(14px + var(--st)) 0 12px}
 #snd{width:48px;height:48px;padding:0;border-radius:50%;flex:none}
 #tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;display:flex;justify-content:center;background:var(--card);border-top:1px solid var(--line);padding:6px 8px calc(6px + var(--sb))}
@@ -182,7 +183,7 @@ function draftPlan(km,date,start){
  const s0=keep?Math.max(0,LADDER.findIndex(l=>l[0]>=kept[keep-1].run)):0,L0=keep?Math.max(30,...kept.map(w=>w.long)):30;
  const need=Math.max(4,weeksFor(km)),total=date?Math.min(52,Math.max(1,weeksTo(date,start))):Math.max(need,keep+4);
  const rest=makeWeeks(Math.max(1,total-keep),km,s0,L0),ws=kept.concat(rest),peak=Math.max(...ws.map(w=>w.long)),tight=ws.length<need||peak<peakFor(km)*.9;
- return {plan:{id:plan.id,km,date,start,from:plan.from,weeks:ws,updated:Date.now()},N:ws.length,keep,need,peak,tight}}
+ return {plan:{id:plan.id,km,date,start,from:plan.from,hold:plan.hold,weeks:ws,updated:Date.now()},N:ws.length,keep,need,peak,tight}}
 function goalCard(){
  const c=el("details","card goal");c.open=goalOpen;c.ontoggle=()=>goalOpen=c.open;
  const head=el("summary");head.append(el("h3","","Your goal"),el("div","mute",`${plan.km} km · ${plan.date?"race "+niceDate(plan.date):"no race date"} · started ${niceDate(startDate())}`));c.append(head);
@@ -219,7 +220,9 @@ const runsOf=id=>log.filter(e=>slot(e.sid)===slot(id));
 // "Start from this week" moves the plan ahead (or back) without logging runs: sessions before it count as skipped
 const fromIdx=()=>Math.max(0,Math.min(S.length-1,((plan.from||1)-1)*3));
 const skipped=s=>S.indexOf(s)<fromIdx()&&!done(s.id);
-const nextS=()=>{let last=fromIdx()-1;S.forEach((s,i)=>{if(i>=fromIdx()&&done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
+// "Repeat this session" pins the plan to one session until you move on
+const held=()=>plan.hold&&S.find(s=>slot(s.id)==plan.hold);
+const nextS=()=>{const h=held();if(h)return h;let last=fromIdx()-1;S.forEach((s,i)=>{if(i>=fromIdx()&&done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',next:'<path d="m9 5 7 7-7 7"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',skip:'<path d="M5 5v14l10-7zM19 5v14"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',run:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 3v3M18 7.5l1.5-1.5"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',log:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',gear:'<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
 function icon(n){const e=el("span","ic");e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;return e}
@@ -236,13 +239,14 @@ function renderToday(){
  const p=sel||nextS(),box=$("today");box.textContent="";
  // one bar per run this week: filled when done, orange for the one shown below
  const week=S.filter(x=>x.wk==p.wk),c=el("div","card hero"),head=el("div");
- head.append(el("h2","",p.name),el("span","pill",`Week ${p.wk} of ${weeks.length}`+(done(p.id)?", done":"")));
+ head.append(el("h2","",p.name),el("span","pill",`Week ${p.wk} of ${weeks.length}`+(held()&&held().id==p.id?", repeating":done(p.id)?", done":"")));
  const bars=el("div","week3");bars.setAttribute("role","img");bars.setAttribute("aria-label",`${week.filter(x=>done(x.id)).length} of ${week.length} runs done this week`);
  week.forEach(x=>bars.append(el("i",x.id==p.id?"now":done(x.id)||skipped(x)?"done":"")));
  const pair=el("div","pair");stat(pair,short(p.run),"run");stat(pair,short(p.walk),"walk");
  c.append(head,bars,el("div","mute",weeks[p.wk-1].note),pair,strip(p),el("div","mute",`${p.reps} rounds, ${Math.round(total(p)/60)} min with warm-up and cool-down`));box.append(c);
  box.append(el("p","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Run slowly enough to talk."));
  const bar=el("div","startbar"),b=el("button","go");setLabel(b,"play","Start session");b.onclick=()=>start(p);bar.append(b);box.append(bar);
+ if(p.wk){const on=held()&&held().id==p.id,n=runsOf(p.id).length,r=el("button","wide hold"+(on?" on":""));setLabel(r,on?"check":"next",on?`Repeating this session${n?` (${n} run${n==1?"":"s"} so far)`:""}. Tap to move on.`:"Repeat this session until I move on");r.setAttribute("aria-pressed",!!on);r.onclick=()=>{plan.hold=on?null:slot(p.id);plan.updated=Date.now();cache();savePlan();sel=null;render()};box.append(r)}
  box.append(el("p","mute","Before: dynamic stretches. After: static stretches."));
  const q=el("details","card");q.open=openOwn;const qh=el("summary");qh.append(el("h3","","Your own intervals"));qh.onclick=()=>openOwn=!q.open;q.append(qh);const g=el("div","grid");
  [["run","Run (sec)"],["walk","Walk (sec)"],["min","Total (min)"]].forEach(([k,l])=>{const w=el("label","",l),i=el("input");i.type="number";i.inputMode="numeric";i.min=k=="min"?5:10;i.id="c-"+k;i.value=custom[k];i.onchange=()=>{custom[k]=Math.min(k=="min"?120:900,Math.max(+i.min,Math.round(+i.value)||+i.min));i.value=custom[k];cache()};w.append(i);g.append(w)});
@@ -257,7 +261,7 @@ function renderPlan(){
  weeks.forEach((w,n)=>{const list=S.filter(s=>s.wk==n+1),c=el("details","card week");c.open=weekOpen[n]??(n+1==current);if(n+1==current)c.dataset.now=1;
   const h=el("summary"),head=el("div","row"),name=el("div");name.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));head.append(name,el("span","mute",(list.every(s=>skipped(s))?"Skipped ahead":`${list.filter(s=>done(s.id)).length} of ${list.length} done`)));h.append(head);h.onclick=()=>weekOpen[n]=!c.open;c.append(h);
   list.forEach(s=>{const sk=skipped(s),b=el("button","sess"+(done(s.id)||sk?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));else if(sk)x.append(el("div","ran","Skipped ahead"));b.append(x,icon(done(s.id)||sk?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});
-  if(n+1!=current){const m=el("button","wide",n+1>current?`Skip ahead to week ${n+1}`:`Go back to week ${n+1}`);m.onclick=()=>{plan.from=n+1;plan.updated=Date.now();cache();savePlan();sel=null;weekOpen[n]=true;notice=n+1>current?`Moved to week ${n+1}. Earlier weeks you have not run are marked as skipped ahead.`:`Moved back to week ${n+1}. Runs you have done stay ticked.`;show("plan")};c.append(m)}
+  if(n+1!=current){const m=el("button","wide",n+1>current?`Skip ahead to week ${n+1}`:`Go back to week ${n+1}`);m.onclick=()=>{plan.from=n+1;plan.hold=null;plan.updated=Date.now();cache();savePlan();sel=null;weekOpen[n]=true;notice=n+1>current?`Moved to week ${n+1}. Earlier weeks you have not run are marked as skipped ahead.`:`Moved back to week ${n+1}. Runs you have done stay ticked.`;show("plan")};c.append(m)}
   box.append(c)})}
 function renderLog(){
  const box=$("log");box.textContent="";
