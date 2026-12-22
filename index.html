@@ -63,6 +63,22 @@ summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-
 .week3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0 8px}.week3 i{height:6px;border-radius:3px;background:#ffffff26;transform:skewX(-20deg)}.week3 i.done{background:#5cc3d1}.week3 i.now{background:var(--orange)}
 .pair{display:grid;grid-template-columns:1fr 1fr;margin:18px 0 4px}.pair div+div{border-left:2px solid #ffffff1f;padding-left:18px}
 .pair b{display:block;font:italic 800 min(12vw,52px)/1 var(--d);white-space:nowrap;color:var(--orange)}.pair div+div b{color:#7fd0dc}.pair span{color:#aeb6bd;font-size:14px}
+.pair>div{min-width:0}
+.step{display:flex;gap:8px;margin-top:12px}.step button{width:46px;height:46px;min-height:46px;padding:0;border-radius:50%;background:#ffffff14;border:1.5px solid #ffffff33;color:#fff;font:500 28px/1 var(--b);display:grid;place-items:center;transition:transform .12s,background .12s}
+.step button:active{transform:scale(.9);background:#ffffff30}.pair>div:first-child .step button{border-color:#ff6a1399}.pair>div+div .step button{border-color:#7fd0dc66}
+.tuned{display:flex;gap:10px;align-items:flex-start;margin:14px 0 2px;padding:10px 10px 10px 12px;border-radius:14px;background:#ff6a1318;border:1px solid #ff6a1345;font-size:14px;line-height:1.35;color:#e9ecee}
+.tuned .ic{color:var(--orange);flex:none;margin-top:2px}.tuned>span:not(.ic){flex:1;min-width:0}.tuned .link{min-height:36px;padding:4px 12px;border-radius:12px;background:#ffffff1c;border:0;color:#fff;font-size:13px;font-weight:600;flex:none}
+.ran{color:var(--run)}
+.rpe{margin-top:10px;padding:18px 18px 14px;border-radius:24px;background:#1c2025;color:#fff;border:1px solid #31373e}
+.rpe-top{display:flex;align-items:flex-end;gap:10px}.rpe-top .n{font:italic 800 84px/.82 var(--d);color:var(--orange);min-width:.6em}.rpe-top .of{font:italic 700 24px/1 var(--d);color:#8a929a;margin-left:-4px}
+.rpe-top>div{margin-left:auto;text-align:right}.rpe-top strong{display:block;font:italic 800 30px/1 var(--d)}.rpe-top small{display:block;margin-top:4px;color:#aeb6bd;font-size:14px}
+#rpe{-webkit-appearance:none;appearance:none;display:block;border:0;padding:0;min-height:0;width:100%;height:14px;border-radius:7px;margin:22px 0 10px;background:linear-gradient(90deg,#2f7c8c,#ff6a13 62%,#c4310a);outline-offset:8px;touch-action:pan-y}
+#rpe::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:38px;border-radius:50%;background:#fff;border:6px solid #1c2025;box-shadow:0 0 0 3px var(--orange),0 4px 12px #0007}
+#rpe::-moz-range-thumb{width:26px;height:26px;border-radius:50%;background:#fff;border:6px solid #1c2025;box-shadow:0 0 0 3px var(--orange)}
+.rpe-ends{display:flex;justify-content:space-between;color:#8a929a;font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.tags button{min-height:44px;border-radius:22px;padding:6px 14px;font-size:15px}.tags button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}.tags button.warn[aria-pressed=true]{background:var(--run);border-color:var(--run);color:#fff}
+.nextup{margin-top:16px;padding:14px 16px;border-radius:18px;border:1.5px solid var(--orange);background:color-mix(in srgb,var(--orange) 8%,var(--card))}
+.nextup small{display:block;color:var(--mute);font-size:13px}.nextup b{display:block;font:italic 800 30px/1.1 var(--d);color:var(--run);margin:2px 0}.nextup p{margin:4px 0 0;font-size:14px;color:var(--mute)}
 .pill{display:inline-block;font-size:13px;font-weight:600;border-radius:20px;padding:3px 10px;background:#ffffff1a;white-space:nowrap}
 .stats b{font-style:italic;font-size:30px;color:var(--run)}
 .entry{border-left:5px solid var(--orange)}
@@ -124,7 +140,12 @@ summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-
 
 <div id="finish" hidden><div>
 <h2>Save this run</h2><p class="mute" id="fsum"></p>
-<label id="fl">How did it feel?</label><div class="feel" role="group" aria-labelledby="fl" id="feel"></div><input type="hidden" id="effort" value="OK">
+<div class="rpe"><div class="rpe-top"><span class="n" id="rpeN">5</span><span class="of">/10</span><div><strong id="rpeW"></strong><small id="rpeD"></small></div></div>
+<input id="rpe" type="range" min="1" max="10" step="1" value="5" aria-label="How hard was it, from 1 to 10" aria-describedby="rpeD">
+<div class="rpe-ends"><span>Could chat easily</span><span>All out</span></div></div>
+<label id="tl">What did you notice? (optional)</label><div class="tags" role="group" aria-labelledby="tl" id="tags"></div>
+<div id="painwrap" hidden><label id="pl">Where?</label><div class="tags" role="group" aria-labelledby="pl" id="parts"></div></div>
+<div class="nextup" id="nextup" hidden aria-live="polite"></div><input type="hidden" id="effort" value="OK">
 <label for="km">Distance in km (from Strava, optional)</label><input id="km" type="number" step="0.01" min="0" inputmode="decimal">
 <p id="advice" class="mute"></p>
 <button class="go" id="save">Save run</button><button id="discard" class="wide">Don't save</button>
@@ -169,21 +190,24 @@ function makeWeeks(N,km,s0,L0){
  return out}
 const DEF=W.map((w,i)=>({run:w[0],walk:w[1],a:w[2],b:w[3],l:w[4],long:Math.round((w[0]+w[1])*w[4]/60),note:w[5],race:i==9}));
 let plan={id:"",km:10,date:"",weeks:DEF,updated:0},weeks=DEF,S=[];
-function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2;S.push({id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long run":`Run ${j+1} of 3`,run:w.run,walk:w.walk,reps:[w.a,w.b,w.l][j],race})}))}
+function setPlan(p){plan=p;weeks=p.weeks;S=[];weeks.forEach((w,i)=>["A","B","C"].forEach((k,j)=>{const race=w.race&&j==2,r0=[w.a,w.b,w.l][j],ad=!race&&(p.adj||{})[`w${i+1}-${k}`];
+ const x={id:`${p.id}w${i+1}-${k}`,wk:i+1,km:p.km,name:race?`Race day: ${p.km} km`:j==2?"Long run":`Run ${j+1} of 3`,run:w.run,walk:w.walk,reps:r0,race,base:{run:w.run,walk:w.walk,reps:r0}};
+ if(ad){x.run=ad.run;x.walk=ad.walk;x.reps=Math.max(4,Math.round(r0*(w.run+w.walk)/(ad.run+ad.walk)));x.adj=ad}
+ S.push(x)}))}
 setPlan(plan);
 const today=()=>{const d=new Date();d.setHours(12,0,0,0);return d};
 const weeksTo=(date,from)=>Math.floor(Math.round((new Date(date+"T12:00")-(from?new Date(from+"T12:00"):today()))/864e5)/7)+1;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const startDate=()=>plan.start||iso(log.length?new Date(Math.min(...log.map(e=>e.ts))):today());
-let goalOpen=false,notice="";
+let goalOpen=false,notice="",flash="",bump="";
 const niceDate=d=>new Date(d+"T12:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
 // weeks with any run in them stay as they were; the rest are rebuilt towards the new goal
 function draftPlan(km,date,start){
- const keep=Math.max(0,...S.filter(x=>runsOf(x.id).length).map(x=>x.wk)),kept=weeks.slice(0,keep).map(w=>({...w,race:false}));
+ const keep=Math.max(0,...S.filter(x=>runsOf(x.id).length).map(x=>x.wk)),adj={};Object.keys(plan.adj||{}).forEach(k=>{if(+k.match(/^w(\d+)/)[1]<=keep)adj[k]=plan.adj[k]});const kept=weeks.slice(0,keep).map(w=>({...w,race:false}));
  const s0=keep?Math.max(0,LADDER.findIndex(l=>l[0]>=kept[keep-1].run)):0,L0=keep?Math.max(30,...kept.map(w=>w.long)):30;
  const need=Math.max(4,weeksFor(km)),total=date?Math.min(52,Math.max(1,weeksTo(date,start))):Math.max(need,keep+4);
  const rest=makeWeeks(Math.max(1,total-keep),km,s0,L0),ws=kept.concat(rest),peak=Math.max(...ws.map(w=>w.long)),tight=ws.length<need||peak<peakFor(km)*.9;
- return {plan:{id:plan.id,km,date,start,from:plan.from,hold:plan.hold,weeks:ws,updated:Date.now()},N:ws.length,keep,need,peak,tight}}
+ return {plan:{id:plan.id,km,date,start,from:plan.from,hold:plan.hold,adj,weeks:ws,updated:Date.now()},N:ws.length,keep,need,peak,tight}}
 function goalCard(){
  const c=el("details","card goal");c.open=goalOpen;c.ontoggle=()=>goalOpen=c.open;
  const head=el("summary");head.append(el("h3","","Your goal"),el("div","mute",`${plan.km} km · ${plan.date?"race "+niceDate(plan.date):"no race date"} · started ${niceDate(startDate())}`));c.append(head);
@@ -223,8 +247,29 @@ const skipped=s=>S.indexOf(s)<fromIdx()&&!done(s.id);
 // "Repeat this session" pins the plan to one session until you move on
 const held=()=>plan.hold&&S.find(s=>slot(s.id)==plan.hold);
 const nextS=()=>{const h=held();if(h)return h;let last=fromIdx()-1;S.forEach((s,i)=>{if(i>=fromIdx()&&done(s.id))last=i});return S[Math.min(last+1,S.length-1)]};
+// timings you change by hand, or that the app sets from your last run, live in plan.adj and never touch the plan itself
+const r5=v=>Math.round(v/5)*5,clampT=v=>Math.max(10,Math.min(600,r5(v)));
+function setAdj(x,run,walk,auto,why){const k=slot(x.id);run=clampT(run);walk=clampT(walk);plan.adj=plan.adj||{};
+ if(run==x.base.run&&walk==x.base.walk)delete plan.adj[k];else plan.adj[k]={run,walk,auto:!!auto,why:why||""};
+ plan.updated=Date.now();const id=sel&&sel.id;setPlan(plan);sel=id?S.find(z=>z.id==id)||null:null;cache();savePlan()}
+// next session from how the last run went: effort 1-10 and what you noticed, against the plan's own numbers for that session
+function suggest(e,nx){
+ if(!nx||nx.race||!nx.base||e.run==null||String(e.effort).startsWith("Pain"))return null;
+ const b=nx.base,u={run:e.run,walk:e.walk},r=e.rpe||(e.effort=="Easy"?3:e.effort=="Hard"?8:5),t=e.tags||[],up=u.run>b.run,why=[];
+ let run=b.run,walk=b.walk;
+ if(r<=4){if(up){run=u.run+5;walk=Math.min(u.walk,b.walk);why.push(`${short(u.run)} felt easy, so a little more`)}}
+ else if(r<=7){if(up){run=u.run;walk=Math.min(u.walk,b.walk);why.push(`${short(u.run)} felt right, so you keep it`)}}
+ else if(up){run=r5((u.run+b.run)/2);walk=Math.max(u.walk,b.walk);why.push(`${short(u.run)} felt too hard, so the middle ground`)}
+ else{walk=Math.min(u.walk+15,b.walk+30);why.push("that felt hard, so a longer walk to recover")}
+ if(t.includes("legs")&&run>Math.max(u.run,b.run)){run=Math.max(u.run,b.run);why.length=0;why.push("heavy legs, so no step up this time")}
+ else if(t.includes("more")&&r<=7&&!t.includes("legs")){run+=5;why.push("you wanted more, so 5 s longer")}
+ if((t.includes("breath")||t.includes("walkshort"))&&r<=7){walk=Math.min(walk+10,b.walk+30);why.push("a slightly longer walk to catch your breath")}
+ run=clampT(run);walk=clampT(walk);
+ const txt=why.length?why.join(", ").replace(/^./,c=>c.toUpperCase())+".":"";
+ return {run,walk,why:txt,same:run==b.run&&walk==b.walk}}
+const nextAfter=e=>{log.push(e);const nx=nextS();log.pop();return nx};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
-const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',next:'<path d="m9 5 7 7-7 7"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',skip:'<path d="M5 5v14l10-7zM19 5v14"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',run:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 3v3M18 7.5l1.5-1.5"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',log:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',gear:'<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
+const ICONS={on:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>',off:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6m0-6-6 6"/>',check:'<path d="m4 12 5 5L20 6"/>',edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',spark:'<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',next:'<path d="m9 5 7 7-7 7"/>',play:'<path d="M7 5v14l11-7z"/>',pause:'<path d="M8 5v14M16 5v14"/>',skip:'<path d="M5 5v14l10-7zM19 5v14"/>',stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',run:'<circle cx="12" cy="13.5" r="7.5"/><path d="M12 13.5V9M9.5 2.5h5M12 3v3M18 7.5l1.5-1.5"/>',plan:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',log:'<path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/>',gear:'<path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="3"/><circle cx="8" cy="16" r="3"/>',trash:'<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>'};
 function icon(n){const e=el("span","ic");e.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}</svg>`;return e}
 function setLabel(b,n,text){const i=icon(n);i.classList.add("gap");b.replaceChildren(i,document.createTextNode(text))}
 // one sound setting, shared by the home screen and the timer
@@ -242,8 +287,15 @@ function renderToday(){
  head.append(el("h2","",p.name),el("span","pill",`Week ${p.wk} of ${weeks.length}`+(held()&&held().id==p.id?", repeating":done(p.id)?", done":"")));
  const bars=el("div","week3");bars.setAttribute("role","img");bars.setAttribute("aria-label",`${week.filter(x=>done(x.id)).length} of ${week.length} runs done this week`);
  week.forEach(x=>bars.append(el("i",x.id==p.id?"now":done(x.id)||skipped(x)?"done":"")));
- const pair=el("div","pair");stat(pair,short(p.run),"run");stat(pair,short(p.walk),"walk");
- c.append(head,bars,el("div","mute",weeks[p.wk-1].note),pair,strip(p),el("div","mute",`${p.reps} rounds, ${Math.round(total(p)/60)} min with warm-up and cool-down`));box.append(c);
+ const pair=el("div","pair");
+ const tune=(k,label)=>{const d=el("div"),b=el("b","",short(p[k]));b.dataset.k=k;d.append(b,el("span","",label));
+  if(!p.race){const st=el("div","step"),mk=(g,txt)=>{const x=el("button","",txt);x.type="button";x.setAttribute("aria-label",`${g<0?"Shorter":"Longer"} ${label}, ${short(p[k])} now`);x.onclick=()=>{const v=Math.max(10,Math.min(600,p[k]+g*5));if(v==p[k])return;bump=k;setAdj(p,k=="run"?v:p.run,k=="walk"?v:p.walk,false,"");render()};return x};st.append(mk(-1,"\u2212"),mk(1,"+"));d.append(st)}
+  pair.append(d)};tune("run","run");tune("walk","walk");
+ let tuned=null;if(p.adj){tuned=el("div","tuned");tuned.setAttribute("role","status");const tx=el("span","",p.adj.auto&&p.adj.why?`From your last run: ${p.adj.why}`:`Your timings. The plan says ${short(p.base.run)} run, ${short(p.base.walk)} walk.`),rs=el("button","link","Back to plan");rs.onclick=()=>{setAdj(p,p.base.run,p.base.walk,false);render()};tuned.append(icon(p.adj.auto?"spark":"edit"),tx,rs)}
+ c.append(head,bars,el("div","mute",weeks[p.wk-1].note),pair);if(tuned)c.append(tuned);c.append(strip(p),el("div","mute",`${p.reps} rounds, ${Math.round(total(p)/60)} min with warm-up and cool-down`));
+ if(flash){const f=el("div","card ok");f.setAttribute("role","status");f.append(icon("check"),el("span","",flash));box.append(f)}
+ box.append(c);
+ if(bump){const bb=pair.querySelector(`b[data-k=${bump}]`);if(bb&&bb.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches)bb.animate([{transform:"translateY(-6px) scale(1.07)",opacity:.45},{transform:"none",opacity:1}],{duration:220,easing:"ease-out"});bump=""}
  box.append(el("p","mute",p.race?`Keep this rhythm and tap End when you finish ${p.km} km.`:"Run slowly enough to talk."));
  const bar=el("div","startbar"),b=el("button","go");setLabel(b,"play","Start session");b.onclick=()=>start(p);bar.append(b);box.append(bar);
  if(p.wk){const on=held()&&held().id==p.id,n=runsOf(p.id).length,r=el("button","wide hold"+(on?" on":""));setLabel(r,on?"check":"next",on?`Repeating this session${n?` (${n} run${n==1?"":"s"} so far)`:""}. Tap to move on.`:"Repeat this session until I move on");r.setAttribute("aria-pressed",!!on);r.onclick=()=>{plan.hold=on?null:slot(p.id);plan.updated=Date.now();cache();savePlan();sel=null;render()};box.append(r)}
@@ -260,7 +312,7 @@ function renderPlan(){
  ends.append(el("span","",`Week 1: ${weeks[0].long} min`),el("span","",`Peak: ${top} min`));rc.append(el("h3","","Longest run/walk each week"),road,ends);box.append(rc);
  weeks.forEach((w,n)=>{const list=S.filter(s=>s.wk==n+1),c=el("details","card week");c.open=weekOpen[n]??(n+1==current);if(n+1==current)c.dataset.now=1;
   const h=el("summary"),head=el("div","row"),name=el("div");name.append(el("h3","",`Week ${n+1}`),el("div","mute",w.note));head.append(name,el("span","mute",(list.every(s=>skipped(s))?"Skipped ahead":`${list.filter(s=>done(s.id)).length} of ${list.length} done`)));h.append(head);h.onclick=()=>weekOpen[n]=!c.open;c.append(h);
-  list.forEach(s=>{const sk=skipped(s),b=el("button","sess"+(done(s.id)||sk?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));else if(sk)x.append(el("div","ran","Skipped ahead"));b.append(x,icon(done(s.id)||sk?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});
+  list.forEach(s=>{const sk=skipped(s),b=el("button","sess"+(done(s.id)||sk?" done":""));const x=el("span");x.append(el("b","",s.name),el("div","mute",desc(s)));const last=runsOf(s.id).sort((a,b)=>b.ts-a.ts)[0];if(last)x.append(el("div","ran",`${done(s.id)?"Done":"Tried, do it again"} · ${new Date(last.ts).toLocaleDateString("en-GB",{day:"numeric",month:"short"})}`));else if(sk)x.append(el("div","ran","Skipped ahead"));if(s.adj)x.append(el("div","ran",s.adj.auto?`Set from your last run (plan: ${short(s.base.run)} run)`:`Timings updated (plan: ${short(s.base.run)} run, ${short(s.base.walk)} walk)`));b.append(x,icon(done(s.id)||sk?"check":"next"));b.onclick=()=>{sel=s;show("today")};c.append(b)});
   if(n+1!=current){const m=el("button","wide",n+1>current?`Skip ahead to week ${n+1}`:`Go back to week ${n+1}`);m.onclick=()=>{plan.from=n+1;plan.hold=null;plan.updated=Date.now();cache();savePlan();sel=null;weekOpen[n]=true;notice=n+1>current?`Moved to week ${n+1}. Earlier weeks you have not run are marked as skipped ahead.`:`Moved back to week ${n+1}. Runs you have done stay ticked.`;show("plan")};c.append(m)}
   box.append(c)})}
 function renderLog(){
@@ -268,13 +320,13 @@ function renderLog(){
  const mins=log.reduce((a,e)=>a+e.sec,0)/60,km=log.reduce((a,e)=>a+(e.km||0),0);
  const st=el("div","stats three");stat(st,log.length,log.length==1?"run":"runs");stat(st,Math.round(mins),"minutes");stat(st,km.toFixed(1),"km");box.append(st);
  if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
- [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row entry"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${pretty(e.label)}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.effort}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
+ [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row entry"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${pretty(e.label)}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.rpe?`effort ${e.rpe}/10`:e.effort}${e.run?` · ${short(e.run)} run, ${short(e.walk)} walk`:""}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
   const d=el("button","del");d.append(icon("trash"));d.setAttribute("aria-label","Delete this run");d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
 function render(){$("h1").textContent=`Road to ${plan.km} km`;renderSound();
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
  $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}`+(left<planLeft?`. ${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"")):`${weeks.length} weeks, 3 runs a week`;renderToday();renderPlan();renderLog()}
 function show(v){["today","plan","log","set"].forEach(k=>{$(k).hidden=k!=v;$("t-"+k).setAttribute("aria-selected",k==v)});render();scrollTo(0,0)}
-["today","plan","log","set"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";sel=null;show(k)});
+["today","plan","log","set"].forEach(k=>$("t-"+k).onclick=()=>{goalOpen=false;notice="";flash="";sel=null;show(k)});
 
 // sound
 let ctx=null;
@@ -337,16 +389,29 @@ let result=null;
 function finish(full){
  const r=R;r.stopped=true;clearInterval(r.timer);if(full)beep("end",1);if(NATIVE){NATIVE.stop().catch(()=>{});NATIVE.ack().catch(()=>{})}if(lock){lock.release().catch(()=>{});lock=null}
  const sec=Math.round(full?r.len:r.last);
- result={sid:r.p.id,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
+ result={sid:r.p.id,run:r.p.run,walk:r.p.walk,label:r.p.wk?`Week ${r.p.wk} ${r.p.name}`:r.p.name,sec,ran:Math.round(r.ran),full:full||(r.p.race&&sec>r.p.km*300)||sec>=r.len-300};
  keep({result});R=null;needTap=false;$("live").hidden=true;$("fav").dataset.t="";tab();if(history.state?.live)history.back();showFinish()}
-function showFinish(){$("finish").hidden=false;$("km").value="";pickEffort("OK");$("fsum").textContent=`${result.label}: ${mmss(result.sec)}, of which ${mmss(result.ran)} running.`;advise()}
+function showFinish(){$("finish").hidden=false;$("km").value="";FB={rpe:5,tags:new Set(),part:""};$("rpe").value=5;$("fsum").textContent=`${result.label}: ${mmss(result.sec)}, of which ${mmss(result.ran)} running.`;feel()}
 function restore(){let o=null;try{o=JSON.parse(localStorage.getItem(ACTIVE))}catch(e){}
  if(!o)return;if(o.result){result=o.result;showFinish()}else if(o.p)start(o.p,o)}
 addEventListener("pagehide",()=>{persist();closing=true});addEventListener("pageshow",()=>{closing=false});
 function advise(){const v=$("effort").value;$("advice").textContent=v=="Hard"?"Repeat this session or week before moving on.":v.startsWith("Pain")?"Don't run through pain. Rest and check with your physio before the next session.":""}
-const FEEL=[["Easy","Easy"],["OK","OK"],["Hard","Hard"],["Pain (something hurt)","Pain, something hurt"]];
-function pickEffort(v){$("effort").value=v;[...$("feel").children].forEach(b=>b.setAttribute("aria-pressed",b.dataset.v==v));advise()}
-FEEL.forEach(([v,t])=>{const b=el("button","",t);b.dataset.v=v;b.onclick=()=>pickEffort(v);$("feel").append(b)});
+const RPE=[["Very easy","Barely felt it"],["Easy","Could talk the whole way"],["Easy","Talking was no problem"],["Comfortable","Full sentences, no strain"],["Steady","Sentences, with some effort"],["Working","Short sentences only"],["Hard","A few words at a time"],["Very hard","Too breathless to talk"],["Near max","Just holding on"],["All out","Nothing left"]];
+const TAGS=[["strong","Felt strong"],["breath","Out of breath"],["legs","Legs heavy"],["walkshort","Walks felt too short"],["more","Could have done more"],["pain","Something hurt"]],PARTS=["Knee","Shin","Ankle or foot","Hip","Other"];
+let FB={rpe:5,tags:new Set(),part:""};
+const effortOf=()=>FB.tags.has("pain")?"Pain (something hurt)":FB.rpe<=4?"Easy":FB.rpe<=7?"OK":"Hard";
+const entry=()=>{const effort=effortOf(),e={...result,effort,rpe:FB.rpe,tags:[...FB.tags].filter(t=>t!="pain"),km:+$("km").value||0};if(FB.tags.has("pain")&&FB.part)e.pain=FB.part;e.repeat=effort!="OK"&&effort!="Easy";return e};
+const inPlan=()=>result&&S.some(x=>slot(x.id)==slot(result.sid));
+function feel(){const [w,d]=RPE[FB.rpe-1],r=$("rpe");$("rpeN").textContent=FB.rpe;$("rpeW").textContent=w;$("rpeD").textContent=d;r.setAttribute("aria-valuetext",`${FB.rpe} of 10, ${w}`);
+ const tg=$("tags");tg.textContent="";TAGS.forEach(([k,t])=>{const b=el("button",k=="pain"?"warn":"",t);b.type="button";b.setAttribute("aria-pressed",FB.tags.has(k));b.onclick=()=>{FB.tags.has(k)?FB.tags.delete(k):FB.tags.add(k);if(k=="pain"&&!FB.tags.has(k))FB.part="";feel()};tg.append(b)});
+ $("painwrap").hidden=!FB.tags.has("pain");const pt=$("parts");pt.textContent="";PARTS.forEach(t=>{const b=el("button","",t);b.type="button";b.setAttribute("aria-pressed",FB.part==t);b.onclick=()=>{FB.part=FB.part==t?"":t;feel()};pt.append(b)});
+ $("effort").value=effortOf();advise();preview()}
+function preview(){const box=$("nextup");box.textContent="";box.hidden=true;if(!result)return;
+ if(FB.tags.has("pain")){box.hidden=false;box.append(el("small","","Next session"),el("b","","Rest first"),el("p","","Your plan stays as it is until you run again."));return}
+ if(!inPlan()||result.run==null)return;const e=entry(),nx=nextAfter(e);if(!nx)return;const sg=suggest(e,nx);box.hidden=false;
+ const t=sg&&!sg.same?sg:{run:nx.base.run,walk:nx.base.walk,why:""};const again=nx.id==result.sid||slot(nx.id)==slot(result.sid);
+ box.append(el("small","",`Next session${again?" (the same one again)":""}`),el("b","",`${short(t.run)} run, ${short(t.walk)} walk`),el("p","",sg&&!sg.same?sg.why:`As planned. ${e.repeat?"You repeat this one before moving on.":"Nothing to change."}`))}
+$("rpe").addEventListener("input",()=>{FB.rpe=+$("rpe").value;feel()});
 $("mute").onclick=toggleSound;
 $("pause").onclick=()=>setPaused(!R.paused);
 $("skip").onclick=()=>{const x=R.a[R.i],to=x.s+x.d+.05;R.last=to;if(R.paused)R.at=to;else R.t0=Date.now()-to*1000;frame();nsync()};
@@ -354,7 +419,11 @@ $("end").onclick=()=>{const b=$("end");if(b.textContent=="End"){setLabel(b,"stop
 // the phone's back button must not leave a running session
 addEventListener("popstate",()=>{if(R)history.pushState({live:1},"")});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState=="visible"){if(NATIVE){lastN=0;npoll();takeLink()}if(R){wake();if(ctx)ctx.resume();frame()}}});
-$("save").onclick=()=>{keep();const e={...result,ts:Date.now(),effort:$("effort").value,km:+$("km").value||0,pending:true};e.repeat=e.effort!="OK"&&e.effort!="Easy";log.push(e);cache();push(e);$("finish").hidden=true;sel=null;show("log")};
+$("save").onclick=()=>{keep();const e={...entry(),ts:Date.now(),pending:true};log.push(e);cache();push(e);
+ let msg="Run saved.";if(inPlan()&&e.run!=null){const nx=nextS(),sg=suggest(e,nx);
+  if(sg){if(!nx.adj||nx.adj.auto||slot(nx.id)==slot(e.sid)){setAdj(nx,sg.run,sg.walk,true,sg.why);if(!sg.same)msg=`Run saved. Next session is ${short(sg.run)} run, ${short(sg.walk)} walk. ${sg.why}`}}
+  else if(String(e.effort).startsWith("Pain"))msg="Run saved. Rest and check it before your next run."}
+ $("finish").hidden=true;sel=null;flash=msg;show("today")};
 $("discard").onclick=()=>{keep();$("finish").hidden=true};
 
 // saving across devices: Firebase sign-in, one private folder per person
@@ -366,7 +435,7 @@ function openSignIn(){NATIVE.openUrl({url:SITE+"?app=1"}).catch(()=>{});let n=0;
 try{owner=localStorage.getItem("coach-owner")}catch(e){}
 function syncFail(err){$("who").textContent=err&&err.code=="permission-denied"?"This account isn't allowed to sync. Runs stay on this device.":"Couldn't sync. Your change is kept on this device."}
 function push(e){if(!col)return;const {pending,...d}=e;col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
-function savePlan(){if(col)col.doc("settings").set({plan}).catch(syncFail)}
+function savePlan(){if(col)col.doc("settings").set({plan:JSON.parse(JSON.stringify(plan))}).catch(syncFail)}
 function listen(){stop=col.onSnapshot(q=>{if(q.metadata.fromCache)return;const remote=q.docs.filter(d=>d.id!="settings").map(d=>d.data());
  const set=q.docs.find(d=>d.id=="settings"),rp=set&&set.data().plan;
  if(rp&&rp.updated>plan.updated)setPlan(rp);else if(plan.updated&&(!rp||rp.updated<plan.updated))savePlan();
