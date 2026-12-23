@@ -51,7 +51,7 @@ label{display:block;font-size:14px;color:var(--mute);margin-top:12px}
 summary{cursor:pointer;list-style:none;position:relative;padding-right:30px;min-height:36px}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:8px;width:9px;height:9px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}details[open]>summary::after{top:13px;transform:rotate(-135deg)}
 .sess{width:100%;justify-content:space-between;text-align:left;margin-top:8px;gap:8px}.sess.done{opacity:.65}
 .ok{display:flex;gap:10px;align-items:center;border-color:var(--walk);border-width:2px}.ran{font-size:14px;font-weight:600;color:var(--walk)}
-.del{flex:none;min-width:48px;padding:0 12px}
+.del{flex:none;min-width:48px;padding:0 12px}.acts{display:flex;gap:8px;flex:none}.entry.edit{display:block;border-left-color:var(--orange)}.entry.edit select{width:100%;margin-top:6px;min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 10px}.entry.edit .go{margin-top:14px}.chk{display:flex;gap:10px;align-items:center;color:var(--ink);margin-top:14px}.chk input{width:22px;height:22px;accent-color:var(--run)}.grid.two{grid-template-columns:1fr 1fr}
 .ic{display:inline-flex}.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.ic.gap{margin-right:8px}
 #tabs .ic.gap,#ctl .ic.gap{margin:0}
 /* track theme */
@@ -321,7 +321,21 @@ function renderLog(){
  const st=el("div","stats three");stat(st,log.length,log.length==1?"run":"runs");stat(st,Math.round(mins),"minutes");stat(st,km.toFixed(1),"km");box.append(st);
  if(!log.length)box.append(el("p","mute","No runs saved yet. Finish a session and it shows up here."));
  [...log].sort((a,b)=>b.ts-a.ts).forEach(e=>{const r=el("div","card row entry"),x=el("div");x.append(el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})} · ${pretty(e.label)}`),el("div","mute",`${mmss(e.sec)} total, ${mmss(e.ran)} running · ${e.rpe?`effort ${e.rpe}/10`:e.effort}${e.run?` · ${short(e.run)} run, ${short(e.walk)} walk`:""}${e.km?` · ${e.km} km`:""}${e.full?"":" · ended early"}`));
-  const d=el("button","del");d.append(icon("trash"));d.setAttribute("aria-label","Delete this run");d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};r.append(x,d);box.append(r)})}
+  const d=el("button","del");d.append(icon("trash"));d.setAttribute("aria-label","Delete this run");d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Tap again";return}log=log.filter(z=>z.ts!==e.ts);cache();if(col)col.doc("log-"+e.ts).delete().catch(syncFail);render()};const ed=el("button","del");ed.append(icon("edit"));ed.setAttribute("aria-label","Edit this run");ed.onclick=()=>editRun(e,r);const acts=el("div","acts");acts.append(ed,d);r.append(x,acts);box.append(r)})}
+// fix a saved run: which session it counts as, its timings, and whether it counts as completed
+function editRun(e,card){
+ card.textContent="";card.className="card entry edit";
+ const sidv=S.find(x=>slot(x.id)==slot(e.sid)),sl=el("select");sl.id="e-s";
+ S.forEach(x=>{const o=el("option","",`Week ${x.wk} · ${x.name} (${short(x.base.run)} run, ${short(x.base.walk)} walk)`);o.value=x.id;sl.append(o)});const oc=el("option","","Own intervals, not part of the plan");oc.value="custom";sl.append(oc);sl.value=sidv?sidv.id:"custom";
+ const f=(id,l,v)=>{const w=el("label","",l),i=el("input");i.id=id;i.type="number";i.inputMode="numeric";i.min=5;i.max=900;i.value=v;w.append(i);return w},g=el("div","grid two");
+ g.append(f("e-r","Run (sec)",e.run||(sidv?sidv.run:30)),f("e-w","Walk (sec)",e.walk||(sidv?sidv.walk:120)));
+ const cl=el("label","chk"),cb=el("input");cb.type="checkbox";cb.checked=!!e.full&&!e.repeat;cl.append(cb,document.createTextNode("Counts as completed in the plan"));
+ const sv=el("button","go","Save changes"),cn=el("button","wide","Cancel");
+ cn.onclick=()=>render();
+ sv.onclick=()=>{const run=Math.max(5,Math.round(+$("e-r").value)||0),walk=Math.max(5,Math.round(+$("e-w").value)||0),t=S.find(x=>x.id==sl.value);
+  e.run=run;e.walk=walk;e.sid=t?t.id:"custom";e.label=t?`Week ${t.wk} ${t.name}`:"Own intervals";e.repeat=!cb.checked;if(cb.checked)e.full=true;e.pending=true;cache();push(e);render()};
+ const h=el("b","",`${new Date(e.ts).toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})}, ${mmss(e.sec)}`);
+ const lab=el("label","","Counts as");lab.append(sl);card.append(h,lab,g,cl,sv,cn)}
 function render(){$("h1").textContent=`Road to ${plan.km} km`;renderSound();
  const left=plan.date?weeksTo(plan.date):0,planLeft=weeks.length-nextS().wk+1;
  $("sub").textContent=plan.date?(left<1?"Your race date has passed. Set a new one in Plan.":`Race ${niceDate(plan.date)}`+(left<planLeft?`. ${left} weeks left but ${planLeft} in the plan. Refit it in Plan.`:"")):`${weeks.length} weeks, 3 runs a week`;renderToday();renderPlan();renderLog()}
@@ -434,7 +448,7 @@ function useLink(){if(!signInLink||!nativeSignIn)return;const t=new URLSearchPar
 function openSignIn(){NATIVE.openUrl({url:SITE+"?app=1"}).catch(()=>{});let n=0;const iv=setInterval(()=>{takeLink();if(++n>90)clearInterval(iv)},1000)}
 try{owner=localStorage.getItem("coach-owner")}catch(e){}
 function syncFail(err){$("who").textContent=err&&err.code=="permission-denied"?"This account isn't allowed to sync. Runs stay on this device.":"Couldn't sync. Your change is kept on this device."}
-function push(e){if(!col)return;const {pending,...d}=e;col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
+function push(e){if(!col)return;const {pending,...d0}=e,d=JSON.parse(JSON.stringify(d0));col.doc("log-"+e.ts).set(d).then(()=>{delete e.pending;cache()}).catch(syncFail)}
 function savePlan(){if(col)col.doc("settings").set({plan:JSON.parse(JSON.stringify(plan))}).catch(syncFail)}
 function listen(){stop=col.onSnapshot(q=>{if(q.metadata.fromCache)return;const remote=q.docs.filter(d=>d.id!="settings").map(d=>d.data());
  const set=q.docs.find(d=>d.id=="settings"),rp=set&&set.data().plan;
